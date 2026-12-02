@@ -15,11 +15,15 @@ export interface TimelineStep {
     step_data?: Record<string, any>;
     approver_type?: string;
     target_department_name?: string;
+    allow_adhoc?: boolean;
+    is_adhoc?: boolean;
+    adhoc_created_by_name?: string;
 }
 
 interface TimelineProps {
     steps: TimelineStep[];
     currentStep: number;
+    hideAttachmentActions?: boolean;
 }
 
 const getStepAttachments = (stepData?: Record<string, any>): AttachmentItem[] => {
@@ -61,7 +65,7 @@ const getStepAttachments = (stepData?: Record<string, any>): AttachmentItem[] =>
     return files;
 };
 
-export const Timeline = ({ steps, currentStep }: TimelineProps) => {
+export const Timeline = ({ steps, currentStep, hideAttachmentActions = false }: TimelineProps) => {
     return (
         <div className="space-y-4">
             {steps.map((step, index) => {
@@ -114,12 +118,19 @@ export const Timeline = ({ steps, currentStep }: TimelineProps) => {
                         {/* Content */}
                         <div className="flex-1 pt-1">
                             <div className="flex items-center justify-between">
-                                <p className={cn(
-                                    "font-semibold text-sm",
-                                    isCurrent ? "text-blue-600" : isAdditional ? "text-blue-600" : "text-slate-900"
-                                )}>
-                                    {step.name}
-                                </p>
+                                <div className="flex items-center gap-2">
+                                    <p className={cn(
+                                        "font-semibold text-sm",
+                                        isCurrent ? "text-blue-600" : isAdditional ? "text-blue-600" : "text-slate-900"
+                                    )}>
+                                        {step.name}
+                                    </p>
+                                    {step.is_adhoc && (
+                                        <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-200 uppercase tracking-wider">
+                                            Ad-Hoc
+                                        </span>
+                                    )}
+                                </div>
                                 {step.acted_at && (
                                     <span className="text-xs text-slate-400">
                                         {step.status.toString().replace('_', ' ').toLowerCase() + ' at ' + formatDate(step.acted_at)}
@@ -147,6 +158,13 @@ export const Timeline = ({ steps, currentStep }: TimelineProps) => {
                                 )}
                             </p>
 
+                            {step.is_adhoc && step.adhoc_created_by_name && (
+                                <p className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                                    Added by: {step.adhoc_created_by_name}
+                                    {step.step_data?.adhoc_notes ? ` — "${step.step_data.adhoc_notes}"` : ''}
+                                </p>
+                            )}
+
                             {/* Additional Step Metadata (PR Number / PO Number / Quotation No / Approved Quotation) */}
                             {(prNumber || poNumber || quotationText || approvedQuotation) && (
                                 <div className="mt-2 flex flex-wrap gap-2">
@@ -171,7 +189,7 @@ export const Timeline = ({ steps, currentStep }: TimelineProps) => {
                                     {approvedQuotation && (
                                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 font-medium text-xs border border-emerald-100">
                                             <CheckCircle2 size={12} className="text-emerald-600" />
-                                            Quotation Disetujui: <strong className="font-bold">{approvedQuotation}</strong>
+                                            Selected Quotation: <strong className="font-bold">{approvedQuotation}</strong>
                                         </span>
                                     )}
                                 </div>
@@ -190,6 +208,7 @@ export const Timeline = ({ steps, currentStep }: TimelineProps) => {
                                         attachments={stepAttachments}
                                         compact
                                         selectedQuotation={step.step_data?.approval_quotation}
+                                        hideActions={hideAttachmentActions}
                                     />
                                 </div>
                             )}

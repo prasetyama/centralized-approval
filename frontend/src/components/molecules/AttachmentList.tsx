@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { FileText, Download, Eye, X, ExternalLink, Image as ImageIcon, Paperclip, CheckCircle2 } from 'lucide-react';
+import { FileText, Download, Eye, X, ExternalLink, Image as ImageIcon, Paperclip, CheckCircle2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/atoms/Button';
-import { formatFileSize } from '@/lib/utils';
+import { formatFileSize, formatCurrency } from '@/lib/utils';
 
 export interface AttachmentItem {
     id: string;
@@ -12,6 +12,8 @@ export interface AttachmentItem {
     url?: string;
     source?: string; // e.g. "Purchasing Step", "Payload"
     uploaderName?: string;
+    value?: number | string;
+    remark?: string;
     raw?: any;
 }
 
@@ -20,6 +22,7 @@ interface AttachmentListProps {
     title?: string;
     selectedQuotation?: any;
     compact?: boolean;
+    hideActions?: boolean;
 }
 
 export const isQuotationSelected = (file: AttachmentItem, selectedQuotation?: any): boolean => {
@@ -131,8 +134,30 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
     title = 'Lampiran',
     selectedQuotation,
     compact = false,
+    hideActions = false,
 }) => {
     const [previewFile, setPreviewFile] = useState<AttachmentItem | null>(null);
+    const [sortField, setSortField] = useState<'value' | 'remark' | null>(null);
+    const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+    const handleSort = (field: 'value' | 'remark') => {
+        if (sortField !== field) {
+            setSortField(field);
+            setSortDir('asc');
+        } else if (sortDir === 'asc') {
+            setSortDir('desc');
+        } else {
+            setSortField(null);
+            setSortDir('asc');
+        }
+    };
+
+    const renderSortIcon = (field: 'value' | 'remark') => {
+        if (sortField !== field) return <ArrowUpDown size={12} className="text-slate-400" />;
+        return sortDir === 'asc'
+            ? <ArrowUp size={12} className="text-blue-600" />
+            : <ArrowDown size={12} className="text-blue-600" />;
+    };
 
     // Extract metadata if selectedQuotation has approval wrapper
     const selectedMeta = typeof selectedQuotation === 'object' && selectedQuotation !== null && selectedQuotation.quotation !== undefined
@@ -159,13 +184,33 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                 type: quotationTarget.type || 'application/pdf',
                 url: synthUrl,
                 data: synthData,
+                value: quotationTarget.value,
+                remark: quotationTarget.remark,
                 source: selectedMeta?.stepName || 'Approval Step',
             });
         }
     }
 
-    // Sort to ensure the selected quotation is placed at the top of the list
+    // Sort by selected field (Value / Remark) or keep selected quotation at the top by default
     const sortedAttachments = [...fileList].sort((a, b) => {
+        if (sortField === 'value') {
+            const aHas = a.value !== undefined && a.value !== null && String(a.value).trim() !== '' && !isNaN(Number(a.value));
+            const bHas = b.value !== undefined && b.value !== null && String(b.value).trim() !== '' && !isNaN(Number(b.value));
+            if (!aHas && !bHas) return 0;
+            if (!aHas) return 1;
+            if (!bHas) return -1;
+            const diff = Number(a.value) - Number(b.value);
+            return sortDir === 'asc' ? diff : -diff;
+        }
+        if (sortField === 'remark') {
+            const aRem = (a.remark || '').trim();
+            const bRem = (b.remark || '').trim();
+            if (!aRem && !bRem) return 0;
+            if (!aRem) return 1;
+            if (!bRem) return -1;
+            const cmp = aRem.localeCompare(bRem, undefined, { sensitivity: 'base' });
+            return sortDir === 'asc' ? cmp : -cmp;
+        }
         const aSelected = isQuotationSelected(a, selectedQuotation);
         const bSelected = isQuotationSelected(b, selectedQuotation);
         if (aSelected && !bSelected) return -1;
@@ -210,6 +255,31 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
         setPreviewFile(file);
     };
 
+    const renderQuotationMeta = (file: AttachmentItem) => {
+        const hasValue = file.value !== undefined && file.value !== null && String(file.value).trim() !== '';
+        const hasRemark = Boolean(file.remark && String(file.remark).trim() !== '');
+        if (!hasValue && !hasRemark) return null;
+
+        const formattedVal = hasValue
+            ? (!isNaN(Number(file.value)) ? formatCurrency(Number(file.value)) : String(file.value))
+            : null;
+
+        return (
+            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                {formattedVal && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
+                        Value: {formattedVal}
+                    </span>
+                )}
+                {hasRemark && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-100 text-slate-700 border border-slate-200/80 max-w-full truncate" title={file.remark}>
+                        Remark: {file.remark}
+                    </span>
+                )}
+            </div>
+        );
+    };
+
     return (
         <>
             <div className="space-y-3">
@@ -221,10 +291,37 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                                 {title} ({sortedAttachments.length})
                             </h3>
                         </div>
+                        {sortedAttachments.length > 1 && (
+                            <div className="flex items-center gap-1.5 text-xs">
+                                <span className="text-slate-400 font-medium mr-0.5">Sort:</span>
+                                <button
+                                    type="button"
+                                    onClick={() => handleSort('value')}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold transition-colors cursor-pointer ${
+                                        sortField === 'value'
+                                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    Value {renderSortIcon('value')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleSort('remark')}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold transition-colors cursor-pointer ${
+                                        sortField === 'remark'
+                                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                    }`}
+                                >
+                                    Remark {renderSortIcon('remark')}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
 
-                <div className={compact ? "space-y-2" : "grid grid-cols-2 gap-3"}>
+                <div className={compact ? "space-y-2 max-h-[240px] overflow-y-auto pr-1" : "space-y-2.5 max-h-[420px] overflow-y-auto pr-1"}>
                     {sortedAttachments.map((file) => {
                         const isSelected = isQuotationSelected(file, selectedQuotation);
 
@@ -258,37 +355,40 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                                                 ) : null}
                                                 {selectedMeta?.quotation?.approved_by && (
                                                     <span className="text-emerald-700 font-medium">
-                                                        • Disetujui oleh {selectedMeta.quotation.approved_by}
+                                                        • Approved by {selectedMeta.quotation.approved_by}
                                                     </span>
                                                 )}
                                             </div>
+                                            {renderQuotationMeta(file)}
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => handlePreview(file)}
-                                            className="h-8 px-2.5 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-100 font-bold rounded-lg"
-                                            title="Lihat File"
-                                        >
-                                            <Eye size={14} className="mr-1" />
-                                            Lihat
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="primary"
-                                            size="sm"
-                                            onClick={() => downloadFile(file)}
-                                            className="h-8 px-2.5 text-xs text-white bg-emerald-600 hover:bg-emerald-700 font-bold rounded-lg shadow-xs"
-                                            title="Unduh File"
-                                        >
-                                            <Download size={14} className="mr-1" />
-                                            Unduh
-                                        </Button>
-                                    </div>
+                                    {!hideActions && (
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => handlePreview(file)}
+                                                className="h-8 px-2.5 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-100 font-bold rounded-lg"
+                                                title="View File"
+                                            >
+                                                <Eye size={14} className="mr-1" />
+                                                View
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="primary"
+                                                size="sm"
+                                                onClick={() => downloadFile(file)}
+                                                className="h-8 px-2.5 text-xs text-white bg-emerald-600 hover:bg-emerald-700 font-bold rounded-lg shadow-xs"
+                                                title="Download File"
+                                            >
+                                                <Download size={14} className="mr-1" />
+                                                Download
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                             );
                         }
@@ -313,33 +413,36 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                                                 </span>
                                             ) : null}
                                         </div>
+                                        {renderQuotationMeta(file)}
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-1 shrink-0">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => handlePreview(file)}
-                                        className="h-8 px-2.5 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold rounded-lg"
-                                        title="Lihat File"
-                                    >
-                                        <Eye size={14} className="mr-1" />
-                                        Lihat
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => downloadFile(file)}
-                                        className="h-8 px-2.5 text-xs text-slate-700 hover:bg-slate-100 font-bold rounded-lg border-slate-200"
-                                        title="Unduh File"
-                                    >
-                                        <Download size={14} className="mr-1" />
-                                        Unduh
-                                    </Button>
-                                </div>
+                                {!hideActions && (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => handlePreview(file)}
+                                            className="h-8 px-2.5 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold rounded-lg"
+                                            title="View File"
+                                        >
+                                            <Eye size={14} className="mr-1" />
+                                            View
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => downloadFile(file)}
+                                            className="h-8 px-2.5 text-xs text-slate-700 hover:bg-slate-100 font-bold rounded-lg border-slate-200"
+                                            title="Download File"
+                                        >
+                                            <Download size={14} className="mr-1" />
+                                            Download
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
                         );
                     })}
@@ -381,7 +484,7 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                                 >
 
                                     <Download size={14} />
-                                    Unduh
+                                    Download
                                 </Button>
                                 <Button
                                     variant="ghost"
@@ -416,7 +519,7 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                                     <div>
                                         <h5 className="font-bold text-slate-900 text-base mb-1">{previewFile.name}</h5>
                                         <p className="text-xs text-slate-500">
-                                            Preview langsung tidak tersedia untuk jenis file ini. Silakan buka di tab baru atau unduh file.
+                                            A direct preview is not available for this file type. Please open it in a new tab or download the file.
                                         </p>
                                     </div>
                                     <div className="flex justify-center gap-3 pt-2">
@@ -426,14 +529,14 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({
                                             className="font-bold text-xs"
                                         >
                                             <ExternalLink size={14} className="mr-1.5" />
-                                            Buka Tab Baru
+                                            Open New Tab
                                         </Button>
                                         <Button
                                             onClick={() => downloadFile(previewFile)}
                                             className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
                                         >
                                             <Download size={14} className="mr-1.5" />
-                                            Unduh File
+                                            Download File
                                         </Button>
                                     </div>
                                 </div>

@@ -3,6 +3,8 @@ Core Serializers
 ================
 DRF serializers for all core models.
 """
+from django.conf import settings
+from django.db.models import Q
 from rest_framework import serializers
 from core.models import (
     Module, Role, User, WorkflowDefinition, WorkflowStepDefinition,
@@ -12,6 +14,32 @@ from core.models import (
     MasterCarNumber,
     PRNonTrade, PRNonTradeItem, PRNonTradeSequence
 )
+
+
+class SitAwareSerializerMixin:
+    """
+    Dynamically includes or excludes the 'is_test' field based on whether
+    the underlying model defines 'is_test' and settings.ENABLE_SIT_MODE is enabled.
+    This keeps Meta.fields identical across Testing (SIT) and Production branches.
+    """
+    def get_fields(self):
+        fields = super().get_fields()
+        model_cls = getattr(getattr(self, 'Meta', None), 'model', None)
+        model_has_is_test = False
+        if model_cls is not None:
+            try:
+                model_cls._meta.get_field('is_test')
+                model_has_is_test = True
+            except Exception:
+                model_has_is_test = False
+
+        is_sit_enabled = getattr(settings, 'ENABLE_SIT_MODE', True) and model_has_is_test
+        if is_sit_enabled:
+            if 'is_test' not in fields:
+                fields['is_test'] = serializers.BooleanField(read_only=True)
+        else:
+            fields.pop('is_test', None)
+        return fields
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -161,16 +189,19 @@ class UserListSerializer(serializers.ModelSerializer):
     role_name = serializers.SerializerMethodField()
     role_code = serializers.SerializerMethodField()
     division_name = serializers.SerializerMethodField()
+    department = serializers.SerializerMethodField()
+    department_id = serializers.SerializerMethodField()
     company = serializers.SerializerMethodField()
     company_id = serializers.SerializerMethodField()
     company_code = serializers.SerializerMethodField()
+    is_approver = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
             'role', 'role_name', 'role_code', 'division', 'division_name', 'department', 'department_id',
-            'company', 'company_id', 'company_code', 'is_approver', 'is_active',
+            'company', 'company_id', 'company_code', 'primary_company', 'is_approver', 'is_active',
             'is_superuser', 'is_staff',
         ]
 
@@ -236,12 +267,44 @@ class UserListSerializer(serializers.ModelSerializer):
         comp = self._get_user_company_obj(obj)
         return comp.code if comp else (getattr(obj, 'company_code', '') or '')
 
+    def _get_user_department_obj(self, obj):
+        try:
+            if self.get_is_approver(obj):
+                dept = Department.objects.filter(
+                    Q(approver_1=obj) |
+                    Q(approver_2=obj) |
+                    Q(approver_3=obj) |
+                    Q(dept_head=obj)
+                ).first()
+                if dept:
+                    return dept
+                return Department.objects.filter(org_structures__user=obj).first()
+            org = obj.org_positions.select_related('department').first()
+            return org.department if org else None
+        except Exception:
+            return None
+
+    def get_department(self, obj):
+        dept = self._get_user_department_obj(obj)
+        return dept.name if dept else ''
+
+    def get_department_id(self, obj):
+        dept = self._get_user_department_obj(obj)
+        return dept.id if dept else None
+
+    def get_is_approver(self, obj):
+        return not obj.org_positions.exclude(
+            department__code__icontains='DEPT_PURCHASING'
+        ).exists()
+
 
 class UserDetailSerializer(serializers.ModelSerializer):
     """Full user serializer for detail/create/update views."""
     role = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     role_details = serializers.SerializerMethodField()
     division_details = serializers.SerializerMethodField()
+    department = serializers.SerializerMethodField()
+    department_id = serializers.SerializerMethodField()
     company = serializers.SerializerMethodField()
     company_id = serializers.SerializerMethodField()
     company_code = serializers.SerializerMethodField()
@@ -249,6 +312,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
     role_name = serializers.SerializerMethodField()
     role_code = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
+    is_approver = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, min_length=6)
 
     class Meta:
@@ -256,7 +320,8 @@ class UserDetailSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name',
             'role', 'role_name', 'role_code', 'role_details', 'roles', 'division', 'division_details',
-            'department', 'department_id', 'company', 'company_id', 'company_code', 'company_details', 'phone',
+            'department', 'department_id', 'company', 'company_id', 'company_code', 'company_details',
+            'primary_company', 'phone',
             'is_approver', 'is_active', 'is_superuser', 'is_staff', 'password', 'date_joined',
         ]
         read_only_fields = ['date_joined']
@@ -364,6 +429,36 @@ class UserDetailSerializer(serializers.ModelSerializer):
         comp = self._get_user_company_obj(obj)
         return CompanySerializer(comp).data if comp else None
 
+    def _get_user_department_obj(self, obj):
+        try:
+            if self.get_is_approver(obj):
+                dept = Department.objects.filter(
+                    Q(approver_1=obj) |
+                    Q(approver_2=obj) |
+                    Q(approver_3=obj) |
+                    Q(dept_head=obj)
+                ).first()
+                if dept:
+                    return dept
+                return Department.objects.filter(org_structures__user=obj).first()
+            org = obj.org_positions.select_related('department').first()
+            return org.department if org else None
+        except Exception:
+            return None
+
+    def get_department(self, obj):
+        dept = self._get_user_department_obj(obj)
+        return dept.name if dept else ''
+
+    def get_department_id(self, obj):
+        dept = self._get_user_department_obj(obj)
+        return dept.id if dept else None
+
+    def get_is_approver(self, obj):
+        return not obj.org_positions.exclude(
+            department__code__icontains='DEPT_PURCHASING'
+        ).exists()
+
     def create(self, validated_data):
         password = validated_data.pop('password', None)
         role_id = validated_data.pop('role', None)
@@ -428,6 +523,7 @@ class WorkflowStepDefinitionSerializer(serializers.ModelSerializer):
     """Serializer for WorkflowStepDefinition."""
     role_name = serializers.CharField(source='role_required.name', read_only=True)
     user_name = serializers.SerializerMethodField()
+    adhoc_user_name = serializers.SerializerMethodField()
     role_users = serializers.SerializerMethodField()
     target_department_name = serializers.CharField(source='target_department.name', read_only=True)
     master_workflow_criteria_key_param_json = serializers.CharField(source='master_workflow_criteria.key_param_json', read_only=True)
@@ -439,7 +535,7 @@ class WorkflowStepDefinitionSerializer(serializers.ModelSerializer):
             'role_required', 'role_name', 'user_required', 'user_name', 
             'target_department', 'target_department_name', 'required_inputs',
             'is_brand_conditional', 'master_workflow_criteria', 'master_workflow_criteria_key_param_json', 
-            'is_optional', 'conditions', 'role_users'
+            'is_optional', 'allow_adhoc', 'adhoc_user', 'adhoc_user_name', 'conditions', 'role_users'
         ]
 
     def to_internal_value(self, data):
@@ -451,6 +547,11 @@ class WorkflowStepDefinitionSerializer(serializers.ModelSerializer):
     def get_user_name(self, obj):
         if obj.user_required:
             return obj.user_required.get_full_name() or obj.user_required.username
+        return None
+
+    def get_adhoc_user_name(self, obj):
+        if obj.adhoc_user:
+            return obj.adhoc_user.get_full_name() or obj.adhoc_user.username
         return None
 
     def get_role_users(self, obj):
@@ -508,7 +609,15 @@ class WorkflowDefinitionWriteSerializer(serializers.ModelSerializer):
             instance.total_steps = len(steps_data)
             instance.steps.all().delete()
             for step_data in steps_data:
-                WorkflowStepDefinition.objects.create(workflow=instance, **step_data)
+                step_def = WorkflowStepDefinition.objects.create(workflow=instance, **step_data)
+                ApprovalStep.objects.filter(
+                    request__workflow=instance,
+                    name=step_def.name,
+                    is_adhoc=False,
+                ).update(
+                    allow_adhoc=step_def.allow_adhoc,
+                    adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
+                )
         instance.save()
         return instance
 
@@ -521,6 +630,14 @@ class ApprovalStepSerializer(serializers.ModelSerializer):
     user_required_name = serializers.SerializerMethodField()
     user_required_email = serializers.CharField(source='user_required.email', read_only=True)
     target_department_name = serializers.CharField(source='target_department.name', read_only=True)
+    adhoc_user = serializers.SerializerMethodField()
+    adhoc_user_name = serializers.SerializerMethodField()
+    adhoc_created_by_name = serializers.SerializerMethodField()
+    locked_by = serializers.SerializerMethodField()
+    locked_by_name = serializers.SerializerMethodField()
+    locked_by_email = serializers.SerializerMethodField()
+    locked_at = serializers.SerializerMethodField()
+    lock_expires_at = serializers.SerializerMethodField()
 
     class Meta:
         model = ApprovalStep
@@ -528,6 +645,8 @@ class ApprovalStepSerializer(serializers.ModelSerializer):
             'id', 'step_order', 'name', 'approver_type', 'assigned_to', 'assigned_to_name', 'assigned_to_email',
             'role_required', 'role_name', 'user_required', 'user_required_name', 'user_required_email',
             'target_department', 'target_department_name', 'required_inputs', 'step_data',
+            'allow_adhoc', 'adhoc_user', 'adhoc_user_name', 'is_adhoc', 'adhoc_created_by', 'adhoc_created_by_name',
+            'locked_by', 'locked_by_name', 'locked_by_email', 'locked_at', 'lock_expires_at',
             'status', 'comments', 'acted_at',
         ]
  
@@ -540,6 +659,60 @@ class ApprovalStepSerializer(serializers.ModelSerializer):
     def get_user_required_name(self, obj):
         if obj.user_required:
             return obj.user_required.get_full_name() or obj.user_required.username
+        return None
+
+    def _resolve_adhoc_user(self, obj):
+        if obj.adhoc_user:
+            return obj.adhoc_user
+        if obj.allow_adhoc and obj.request_id:
+            try:
+                step_def = obj.request.workflow.steps.filter(
+                    allow_adhoc=True, adhoc_user__isnull=False
+                ).select_related('adhoc_user').first()
+                if step_def:
+                    return step_def.adhoc_user
+            except Exception:
+                pass
+        return None
+
+    def get_adhoc_user(self, obj):
+        u = self._resolve_adhoc_user(obj)
+        return u.id if u else None
+
+    def get_adhoc_user_name(self, obj):
+        u = self._resolve_adhoc_user(obj)
+        if u:
+            return u.get_full_name() or u.username
+        return None
+
+    def get_adhoc_created_by_name(self, obj):
+        if obj.adhoc_created_by:
+            return obj.adhoc_created_by.get_full_name() or obj.adhoc_created_by.username
+        return None
+
+    def get_locked_by(self, obj):
+        if obj.is_actively_locked():
+            return obj.locked_by_id
+        return None
+
+    def get_locked_by_name(self, obj):
+        if obj.is_actively_locked() and obj.locked_by:
+            return obj.locked_by.get_full_name() or obj.locked_by.username
+        return None
+
+    def get_locked_by_email(self, obj):
+        if obj.is_actively_locked() and obj.locked_by:
+            return obj.locked_by.email
+        return None
+
+    def get_locked_at(self, obj):
+        if obj.is_actively_locked():
+            return obj.locked_at
+        return None
+
+    def get_lock_expires_at(self, obj):
+        if obj.is_actively_locked():
+            return obj.lock_expires_at
         return None
 
 
@@ -594,7 +767,7 @@ class RequestFeedbackSerializer(serializers.ModelSerializer):
         return "Unknown"
 
 
-class ApprovalRequestListSerializer(serializers.ModelSerializer):
+class ApprovalRequestListSerializer(SitAwareSerializerMixin, serializers.ModelSerializer):
     """Lightweight serializer for listing approval requests."""
     module_name = serializers.CharField(source='module.name', read_only=True)
     module_code = serializers.CharField(source='module.code', read_only=True)
@@ -604,6 +777,11 @@ class ApprovalRequestListSerializer(serializers.ModelSerializer):
     requester_email = serializers.CharField(source='requester.email', read_only=True)
     division_name = serializers.CharField(source='division.name', read_only=True)
     current_step_name = serializers.SerializerMethodField()
+    locked_by_name = serializers.SerializerMethodField()
+    locked_by_email = serializers.SerializerMethodField()
+    department = serializers.SerializerMethodField()
+    purchase_type = serializers.SerializerMethodField()
+    asset_type = serializers.SerializerMethodField()
 
     class Meta:
         model = ApprovalRequest
@@ -611,8 +789,26 @@ class ApprovalRequestListSerializer(serializers.ModelSerializer):
             'id', 'reference_id', 'module', 'module_name', 'module_code',
             'module_color', 'module_icon', 'title', 'status', 'priority',
             'current_step', 'current_step_name', 'requester', 'requester_name', 'requester_email',
-            'division', 'division_name', 'created_at', 'updated_at',
+            'division', 'division_name', 'department', 'purchase_type', 'asset_type',
+            'locked_by_name', 'locked_by_email', 'created_at', 'updated_at',
         ]
+
+    def get_department(self, obj):
+        if hasattr(obj, 'dept_sort') and obj.dept_sort:
+            return obj.dept_sort
+        payload = obj.payload if isinstance(obj.payload, dict) else {}
+        return payload.get('requester_department') or payload.get('department') or obj.requester.department or ''
+
+    def get_purchase_type(self, obj):
+        payload = obj.payload if isinstance(obj.payload, dict) else {}
+        return payload.get('purchase_type') or None
+
+    def get_asset_type(self, obj):
+        payload = obj.payload if isinstance(obj.payload, dict) else {}
+        if payload.get('purchase_type') == 'non_asset':
+            return None
+        val = payload.get('asset_type')
+        return val if val else None
 
     def get_requester_name(self, obj):
         return obj.requester.get_full_name() or obj.requester.username
@@ -620,6 +816,18 @@ class ApprovalRequestListSerializer(serializers.ModelSerializer):
     def get_current_step_name(self, obj):
         step = obj.steps.filter(step_order=obj.current_step).first()
         return step.name if step else None
+
+    def get_locked_by_name(self, obj):
+        step = obj.steps.filter(step_order=obj.current_step, status='WAITING').select_related('locked_by').first()
+        if step and step.is_actively_locked() and step.locked_by:
+            return step.locked_by.get_full_name() or step.locked_by.username
+        return None
+
+    def get_locked_by_email(self, obj):
+        step = obj.steps.filter(step_order=obj.current_step, status='WAITING').select_related('locked_by').first()
+        if step and step.is_actively_locked() and step.locked_by:
+            return step.locked_by.email
+        return None
 
     def get_division_name(self, obj):
         """Look up division name by its code."""
@@ -631,7 +839,7 @@ class ApprovalRequestListSerializer(serializers.ModelSerializer):
         return None
 
 
-class ApprovalRequestDetailSerializer(serializers.ModelSerializer):
+class ApprovalRequestDetailSerializer(SitAwareSerializerMixin, serializers.ModelSerializer):
     """Full serializer for approval request detail view with steps and audit trail."""
     module_name = serializers.CharField(source='module.name', read_only=True)
     module_code = serializers.CharField(source='module.code', read_only=True)
@@ -701,6 +909,10 @@ class ActionSerializer(serializers.Serializer):
     pr_number = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     quotation = serializers.JSONField(required=False, allow_null=True)
     approval_quotation = serializers.JSONField(required=False, allow_null=True)
+    use_adhoc = serializers.BooleanField(required=False, default=False)
+    adhoc_approver_id = serializers.IntegerField(required=False, allow_null=True)
+    adhoc_step_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    adhoc_notes = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
 
 class DelegateRequestSerializer(serializers.Serializer):
@@ -765,7 +977,7 @@ class PRNonTradeItemSerializer(serializers.ModelSerializer):
         fields = ['id', 'item_order', 'goods_code', 'description', 'unit', 'quantity', 'remark']
 
 
-class PRNonTradeSerializer(serializers.ModelSerializer):
+class PRNonTradeSerializer(SitAwareSerializerMixin, serializers.ModelSerializer):
     items = PRNonTradeItemSerializer(many=True, required=False)
     transaction_date = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()

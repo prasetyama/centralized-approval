@@ -7,6 +7,7 @@ All approval logic is centralized here — modules should NOT implement their ow
 """
 import json
 import urllib.request
+from datetime import timedelta
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -76,6 +77,55 @@ class WorkflowEngine:
                 return False # Unknown operator
         
         return True
+
+    @staticmethod
+    def _insert_adhoc_step(approval_request, after_step, adhoc_user, created_by, step_name=None, notes=''):
+        """
+        Insert a 1-level ad-hoc approval step immediately after `after_step`.
+        Shifts all subsequent steps by +1 in descending order to avoid unique_together collisions.
+        """
+        subsequent_steps = list(
+            ApprovalStep.objects.filter(
+                request=approval_request,
+                step_order__gt=after_step.step_order
+            ).order_by('-step_order')
+        )
+        for s in subsequent_steps:
+            s.step_order += 1
+            s.save(update_fields=['step_order'])
+
+        new_order = after_step.step_order + 1
+        user_display = adhoc_user.get_full_name() or adhoc_user.username
+        adhoc_step = ApprovalStep.objects.create(
+            request=approval_request,
+            step_order=new_order,
+            name=(step_name or '').strip() or f"Ad-Hoc Approval ({user_display})",
+            approver_type=WorkflowStepDefinition.ApproverType.USER,
+            assigned_to=adhoc_user,
+            user_required=adhoc_user,
+            status=ApprovalStep.StepStatus.PENDING,
+            allow_adhoc=False,
+            is_adhoc=True,
+            adhoc_created_by=created_by,
+            step_data={'adhoc_notes': notes.strip()} if notes and notes.strip() else {},
+        )
+        return adhoc_step
+
+    @staticmethod
+    def _remove_adhoc_steps(approval_request):
+        """
+        Delete any dynamically inserted ad-hoc steps (is_adhoc=True) and re-index
+        remaining steps sequentially (1, 2, ..., N).
+        """
+        adhoc_qs = ApprovalStep.objects.filter(request=approval_request, is_adhoc=True)
+        if not adhoc_qs.exists():
+            return
+        adhoc_qs.delete()
+        remaining = list(ApprovalStep.objects.filter(request=approval_request).order_by('step_order'))
+        for idx, s in enumerate(remaining, start=1):
+            if s.step_order != idx:
+                s.step_order = idx
+                s.save(update_fields=['step_order'])
 
     @staticmethod
     def _activate_next_step(approval_request):
@@ -532,6 +582,8 @@ class WorkflowEngine:
                             assigned_to=link['user'],
                             user_required=link['user'],
                             required_inputs=req_inputs,
+                            allow_adhoc=(step_def.allow_adhoc if idx == len(org_chain) - 1 else False),
+                            adhoc_user=(step_def.adhoc_user if (step_def.allow_adhoc and idx == len(org_chain) - 1) else None),
                             status=step_status,
                         )
                         current_step_order += 1
@@ -580,6 +632,8 @@ class WorkflowEngine:
                         approver_type=step_def.approver_type,
                         assigned_to=assignee,
                         required_inputs=req_inputs,
+                        allow_adhoc=step_def.allow_adhoc,
+                        adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
                         status=step_status,
                     )
                     current_step_order += 1
@@ -635,6 +689,8 @@ class WorkflowEngine:
                     user_required=assignee if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR else step_def.user_required,
                     target_department=step_def.target_department,
                     required_inputs=step_def.required_inputs,
+                    allow_adhoc=step_def.allow_adhoc,
+                    adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
                     status=step_status,
                 )
                 current_step_order += 1
@@ -701,10 +757,10 @@ class WorkflowEngine:
         """Check if an approver is authorized to take action on the given step."""
         if approver.is_superuser:
             return True
-        if current_step.assigned_to and current_step.assigned_to == approver:
-            return True
-        if current_step.user_required and current_step.user_required == approver:
-            return True
+        if current_step.assigned_to is not None:
+            return current_step.assigned_to == approver
+        if current_step.user_required is not None:
+            return current_step.user_required == approver
         if current_step.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR:
             if approval_request.requester == approver:
                 return True
@@ -760,6 +816,69 @@ class WorkflowEngine:
 
     @staticmethod
     @transaction.atomic
+    def acquire_step_lock(request_id, user, ttl_seconds=120):
+        """
+        Acquire or renew a short-lived lease lock (default 120s) on the active WAITING step
+        so other team members (e.g. Purchasing Team) know who is currently viewing/processing it.
+
+        Returns:
+            tuple(bool, ApprovalStep | None): (acquired_by_user, active_step)
+        """
+        try:
+            approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
+        except ApprovalRequest.DoesNotExist:
+            raise ValidationError(f"Approval request {request_id} not found.")
+
+        if approval_request.status != ApprovalRequest.Status.IN_PROGRESS:
+            return False, None
+
+        current_step = ApprovalStep.objects.select_for_update().select_related('locked_by').filter(
+            request=approval_request,
+            step_order=approval_request.current_step,
+            status=ApprovalStep.StepStatus.WAITING,
+        ).first()
+        if not current_step:
+            return False, None
+
+        if not WorkflowEngine._is_user_authorized_for_step(user, current_step, approval_request):
+            return False, current_step
+
+        now = timezone.now()
+        if current_step.is_locked_by_other(user, now=now):
+            return False, current_step
+
+        if current_step.locked_by_id != user.id or not current_step.is_actively_locked(now=now):
+            current_step.locked_by = user
+            current_step.locked_at = now
+        current_step.lock_expires_at = now + timedelta(seconds=ttl_seconds)
+        current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
+        return True, current_step
+
+    @staticmethod
+    @transaction.atomic
+    def release_step_lock(request_id, user):
+        """
+        Release the lease lock on the active WAITING step if held by `user`.
+        """
+        try:
+            approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
+        except ApprovalRequest.DoesNotExist:
+            return None
+
+        current_step = ApprovalStep.objects.select_for_update().select_related('locked_by').filter(
+            request=approval_request,
+            step_order=approval_request.current_step,
+            status=ApprovalStep.StepStatus.WAITING,
+        ).first()
+        if current_step and current_step.locked_by_id == user.id:
+            current_step.locked_by = None
+            current_step.locked_at = None
+            current_step.lock_expires_at = None
+            current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
+        return current_step
+
+    @staticmethod
+    @transaction.atomic
     def approve_step(request_id, approver, comments='', ip_address=None, dlvdate=None, step_data=None):
         """
         Approve the current step of an approval request.
@@ -792,7 +911,7 @@ class WorkflowEngine:
 
         # Get the current active step
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related('locked_by').get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -804,6 +923,16 @@ class WorkflowEngine:
         if not WorkflowEngine._is_user_authorized_for_step(approver, current_step, approval_request):
             raise ValidationError("You are not authorized to approve this step.")
 
+        # Verify step is not actively locked by another user
+        if current_step.is_locked_by_other(approver):
+            locker_name = (
+                (current_step.locked_by.get_full_name() or current_step.locked_by.username)
+                if current_step.locked_by else "another user"
+            )
+            raise ValidationError(
+                f"This request is currently being opened/processed by {locker_name}. Please wait until completed."
+            )
+
         # Validate required_inputs if defined for this step
         if current_step.required_inputs:
             step_data = step_data or {}
@@ -813,10 +942,34 @@ class WorkflowEngine:
                 if not step_data.get(field_key):
                     field_label = field.get('label', field_key) if isinstance(field, dict) else field_key
                     missing_fields.append(str(field_label))
+                if field_key in ('approval_quotation', 'selected_quotation') and (not comments or not comments.strip()):
+                    missing_fields.append('Remark')
             if missing_fields:
-                raise ValidationError(f"Data wajib berikut harus diisi sebelum Approve: {', '.join(missing_fields)}")
+                raise ValidationError(f"The following required fields must be filled before approval: {', '.join(missing_fields)}")
 
         acted_step = current_step
+
+        step_data = dict(step_data) if step_data else {}
+        use_adhoc = step_data.pop('use_adhoc', False)
+        adhoc_approver_id = step_data.pop('adhoc_approver_id', None)
+        adhoc_step_name = step_data.pop('adhoc_step_name', None)
+        adhoc_notes = step_data.pop('adhoc_notes', None)
+
+        adhoc_user = None
+        if use_adhoc or adhoc_approver_id:
+            if not current_step.allow_adhoc or current_step.is_adhoc:
+                raise ValidationError("This step does not allow adding an Ad-Hoc Approver.")
+            adhoc_user = current_step.adhoc_user
+            if not adhoc_user:
+                step_def_adhoc = approval_request.workflow.steps.filter(
+                    allow_adhoc=True, adhoc_user__isnull=False
+                ).select_related('adhoc_user').first()
+                if step_def_adhoc:
+                    adhoc_user = step_def_adhoc.adhoc_user
+            if not adhoc_user:
+                raise ValidationError("Ad-Hoc Approver user has not been configured in the Workflow Admin.")
+            if not adhoc_user.is_active:
+                raise ValidationError("The Ad-Hoc Approver configured in Workflow Admin is inactive.")
 
         if dlvdate or step_data:
             if not isinstance(approval_request.payload, dict):
@@ -834,12 +987,12 @@ class WorkflowEngine:
         if step_data:
             current_step.step_data = step_data
         current_step.acted_at = timezone.now()
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
         current_step.save()
 
-        # Activate the next step using the new helper
-        WorkflowEngine._activate_next_step(approval_request)
-
-        # Create audit log
+        # Create audit log for approval
         AuditLog.objects.create(
             request=approval_request,
             step=current_step,
@@ -849,6 +1002,33 @@ class WorkflowEngine:
             ip_address=ip_address,
             payload_snapshot=approval_request.payload,
         )
+
+        # Optional 1-level Ad-Hoc step insertion
+        if adhoc_user:
+            adhoc_step = WorkflowEngine._insert_adhoc_step(
+                approval_request=approval_request,
+                after_step=current_step,
+                adhoc_user=adhoc_user,
+                created_by=approver,
+                step_name=adhoc_step_name,
+                notes=adhoc_notes or '',
+            )
+            AuditLog.objects.create(
+                request=approval_request,
+                step=adhoc_step,
+                actor=approver,
+                action=AuditLog.Action.ADHOC_ADDED,
+                details=(
+                    f"Ad-Hoc Approval ({adhoc_step.name}) added at Step {adhoc_step.step_order} "
+                    f"for {adhoc_user.get_full_name() or adhoc_user.username}."
+                    f"{f' Notes: {adhoc_notes}' if adhoc_notes else ''}"
+                ),
+                ip_address=ip_address,
+                payload_snapshot=approval_request.payload,
+            )
+
+        # Activate the next step using the new helper
+        WorkflowEngine._activate_next_step(approval_request)
 
         # Notify external system after commit
         _captured_dlvdate = dlvdate
@@ -890,7 +1070,7 @@ class WorkflowEngine:
 
         # Get the current active step
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related('locked_by').get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -902,11 +1082,23 @@ class WorkflowEngine:
         if not WorkflowEngine._is_user_authorized_for_step(approver, current_step, approval_request):
             raise ValidationError("You are not authorized to reject this step.")
 
+        if current_step.is_locked_by_other(approver):
+            locker_name = (
+                (current_step.locked_by.get_full_name() or current_step.locked_by.username)
+                if current_step.locked_by else "another user"
+            )
+            raise ValidationError(
+                f"This request is currently being opened/processed by {locker_name}. Please wait until completed."
+            )
+
         # Reject the step
         current_step.status = ApprovalStep.StepStatus.REJECTED
         current_step.assigned_to = approver
         current_step.comments = comments
         current_step.acted_at = timezone.now()
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
         current_step.save()
 
         # Reject the entire request
@@ -952,24 +1144,37 @@ class WorkflowEngine:
     @transaction.atomic
     def delegate_step(request_id, current_user, new_assignee, comments='', ip_address=None):
         """
-        Delegate/reassign an approval step to another user.
-        Can be done by the current assignee or an admin.
+        Redirect/reassign the current active approval step to another user.
+        Restricted to Admin (superuser) only.
 
         Args:
             request_id (int): ID of the ApprovalRequest.
-            current_user (User): User performing the delegation.
-            new_assignee (User): User to whom the step is delegated.
-            comments (str): Optional reason for delegation.
+            current_user (User): Admin user performing the redirect.
+            new_assignee (User): User to whom the active step is redirected.
+            comments (str): Reason for redirecting the approval step.
             ip_address (str): IP address.
+
+        Returns:
+            ApprovalRequest: The updated approval request.
         """
+        if not current_user.is_superuser:
+            raise ValidationError("Only admin users are authorized to redirect approval steps.")
+
         try:
             approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
         except ApprovalRequest.DoesNotExist:
             raise ValidationError(f"Approval request {request_id} not found.")
 
+        if approval_request.status != ApprovalRequest.Status.IN_PROGRESS:
+            raise ValidationError(
+                f"Cannot redirect: request is in '{approval_request.status}' state."
+            )
+
         # Get the current active step
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related(
+                'assigned_to', 'user_required', 'target_department', 'role_required'
+            ).get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -977,59 +1182,52 @@ class WorkflowEngine:
         except ApprovalStep.DoesNotExist:
             raise ValidationError("No active step found for this request.")
 
-        # Authorization: Only current assignee or someone with the right role/id can delegate
-        is_authorized = current_user.is_staff
-        
-        if not is_authorized:
-            if current_step.user_required:
-                is_authorized = (current_step.user_required == current_user)
-            elif current_step.assigned_to:
-                is_authorized = (current_step.assigned_to == current_user)
-            elif current_step.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR:
-                is_authorized = (approval_request.requester == current_user)
-            elif current_step.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
-                target_dept = current_step.target_department
-                if target_dept:
-                    curr_dept_ids = current_user.get_department_ids() if hasattr(current_user, 'get_department_ids') else []
-                    if (
-                        target_dept.id in curr_dept_ids or
-                        OrganizationStructure.objects.filter(user=current_user, department=target_dept).exists() or
-                        current_user.department_ref == target_dept or
-                        (current_user.department and (
-                            current_user.department.strip().lower() == target_dept.name.strip().lower() or
-                            current_user.department.strip().lower() == (target_dept.code or '').strip().lower()
-                        )) or
-                        current_user.user_roles.filter(
-                            Q(dept__iexact=target_dept.name) | Q(dept__iexact=target_dept.code)
-                        ).exists()
-                    ):
-                        is_authorized = True
-            
-            if not is_authorized and current_step.role_required:
-                is_authorized = current_user.user_roles.filter(role=current_step.role_required).exists()
+        if not new_assignee.is_active:
+            raise ValidationError(f"User '{new_assignee.username}' is not active.")
 
-        if not is_authorized:
-            raise ValidationError("You are not authorized to delegate this step.")
+        if current_step.assigned_to_id == new_assignee.id:
+            raise ValidationError("Selected user is already the current approver for this step.")
 
-        # Validate new assignee has the required role (if role-based)
-        if current_step.role_required and not current_step.user_required:
-            if not new_assignee.user_roles.filter(role=current_step.role_required).exists():
-                raise ValidationError(f"User '{new_assignee.username}' does not have the required role.")
+        if current_step.assigned_to:
+            old_assignee_label = current_step.assigned_to.get_full_name() or current_step.assigned_to.username
+        elif current_step.user_required:
+            old_assignee_label = current_step.user_required.get_full_name() or current_step.user_required.username
+        elif current_step.target_department:
+            old_assignee_label = f"{current_step.target_department.name} Team"
+        elif current_step.role_required:
+            old_assignee_label = f"Role {current_step.role_required.name}"
+        else:
+            old_assignee_label = "Unassigned"
 
-        old_assignee = current_step.assigned_to
+        new_assignee_label = new_assignee.get_full_name() or new_assignee.username
+
         current_step.assigned_to = new_assignee
-        current_step.save(update_fields=['assigned_to'])
+        current_step.user_required = new_assignee
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
+        current_step.save(update_fields=[
+            'assigned_to', 'user_required', 'locked_by', 'locked_at', 'lock_expires_at'
+        ])
 
-        # Audit log
+        reason_str = f" Reason: {comments.strip()}" if comments and comments.strip() else ""
         AuditLog.objects.create(
             request=approval_request,
             step=current_step,
             actor=current_user,
             action=AuditLog.Action.REASSIGNED,
-            details=f"Step {current_step.step_order} reassigned from {old_assignee} to {new_assignee}. Reason: {comments}".strip(),
+            details=(
+                f"Step {current_step.step_order} ({current_step.name}) redirected from "
+                f"{old_assignee_label} to {new_assignee_label}.{reason_str}"
+            ).strip(),
             ip_address=ip_address,
             payload_snapshot=approval_request.payload,
         )
+
+        _captured_step = current_step
+        transaction.on_commit(lambda: email_service.send_step_notification(_captured_step))
+
+        return approval_request
 
     @staticmethod
     @transaction.atomic
@@ -1062,7 +1260,7 @@ class WorkflowEngine:
             )
 
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related('locked_by').get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -1073,8 +1271,22 @@ class WorkflowEngine:
         if not WorkflowEngine._is_user_authorized_for_step(approver, current_step, approval_request):
             raise ValidationError("You are not authorized to revise this step.")
 
+        if current_step.is_locked_by_other(approver):
+            locker_name = (
+                (current_step.locked_by.get_full_name() or current_step.locked_by.username)
+                if current_step.locked_by else "another user"
+            )
+            raise ValidationError(
+                f"This request is currently being opened/processed by {locker_name}. Please wait until completed."
+            )
+
         if not comments or not comments.strip():
-            raise ValidationError("Alasan revisi wajib diisi.")
+            raise ValidationError("Revision reason is required.")
+
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
+        current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
 
         # Find preceding quotation upload step (required_inputs contains 'quotation')
         quotation_step = None
@@ -1087,6 +1299,10 @@ class WorkflowEngine:
 
         if quotation_step:
             # === ALUR A: Revisi Quotation (Setelah Upload Quotation) ===
+            rev_step_order = current_step.step_order
+            rev_step_name = current_step.name
+            audit_step_ref = None if current_step.is_adhoc else current_step
+
             # Record comments on current step before resetting
             current_step.comments = comments.strip()
             current_step.save(update_fields=['comments'])
@@ -1094,7 +1310,8 @@ class WorkflowEngine:
             # Reset intermediate and current steps back to PENDING
             steps_to_reset = approval_request.steps.filter(
                 step_order__gt=quotation_step.step_order,
-                step_order__lte=current_step.step_order
+                step_order__lte=current_step.step_order,
+                is_adhoc=False,
             )
             for s in steps_to_reset:
                 s.status = ApprovalStep.StepStatus.PENDING
@@ -1107,13 +1324,18 @@ class WorkflowEngine:
 
             # Ensure all subsequent steps remain PENDING
             approval_request.steps.filter(
-                step_order__gt=current_step.step_order
+                step_order__gt=current_step.step_order,
+                is_adhoc=False,
             ).exclude(
                 status=ApprovalStep.StepStatus.SKIPPED
             ).update(
                 status=ApprovalStep.StepStatus.PENDING,
                 acted_at=None
             )
+
+            # Remove any dynamically added ad-hoc steps and re-index remaining steps
+            WorkflowEngine._remove_adhoc_steps(approval_request)
+            quotation_step.refresh_from_db()
 
             # Set quotation upload step to WAITING
             quotation_step.status = ApprovalStep.StepStatus.WAITING
@@ -1129,10 +1351,10 @@ class WorkflowEngine:
                 approval_request.save(update_fields=['current_step', 'updated_at'])
 
             # Create AuditLog entry
-            log_details = f"Step {current_step.step_order} ({current_step.name}) direvisi oleh {approver.get_full_name() or approver.username} kembali ke Step {quotation_step.step_order} ({quotation_step.name}). Alasan: {comments.strip()}"
+            log_details = f"Step {rev_step_order} ({rev_step_name}) revised by {approver.get_full_name() or approver.username} back to Step {quotation_step.step_order} ({quotation_step.name}). Reason: {comments.strip()}"
             AuditLog.objects.create(
                 request=approval_request,
-                step=current_step,
+                step=audit_step_ref,
                 actor=approver,
                 action=AuditLog.Action.REVISED,
                 details=log_details,
@@ -1141,7 +1363,7 @@ class WorkflowEngine:
             )
 
             # Notify external system and email
-            _captured_current_step = current_step
+            _captured_current_step = audit_step_ref or quotation_step
             _captured_target_step = quotation_step
             _captured_approver = approver
             transaction.on_commit(lambda: WorkflowEngine.notify_external_system(
@@ -1153,6 +1375,10 @@ class WorkflowEngine:
 
         else:
             # === ALUR B: Revisi PR Form (Sebelum / Pada Saat Upload Quotation) ===
+            rev_step_order = current_step.step_order
+            rev_step_name = current_step.name
+            audit_step_ref = None if current_step.is_adhoc else current_step
+
             current_step.comments = comments.strip()
             current_step.save(update_fields=['comments'])
 
@@ -1167,6 +1393,9 @@ class WorkflowEngine:
             if pr:
                 pr.status = 'REVISE'
                 pr.save(update_fields=['status', 'updated_at'])
+
+            # Remove any dynamically added ad-hoc steps and re-index remaining steps
+            WorkflowEngine._remove_adhoc_steps(approval_request)
 
             # Reset steps: all steps become PENDING
             for s in approval_request.steps.all().exclude(status=ApprovalStep.StepStatus.SKIPPED):
@@ -1190,13 +1419,13 @@ class WorkflowEngine:
             # Create AuditLog entry
             requester_name = approval_request.requester.get_full_name() or approval_request.requester.username
             log_details = (
-                f"Step {current_step.step_order} ({current_step.name}) direvisi oleh "
-                f"{approver.get_full_name() or approver.username}. Alasan: {comments.strip()}. "
-                f"Status PR Form diubah menjadi REVISE untuk diedit kembali oleh pemohon ({requester_name})."
+                f"Step {rev_step_order} ({rev_step_name}) revised by "
+                f"{approver.get_full_name() or approver.username}. Reason: {comments.strip()}. "
+                f"PR Form status changed to REVISE to be re-edited by requester ({requester_name})."
             )
             AuditLog.objects.create(
                 request=approval_request,
-                step=current_step,
+                step=audit_step_ref,
                 actor=approver,
                 action=AuditLog.Action.REVISED,
                 details=log_details,
@@ -1261,6 +1490,9 @@ class WorkflowEngine:
         # Transition: REJECTED → REVISED → PENDING
         approval_request.status = ApprovalRequest.Status.REVISED
         approval_request.save(update_fields=['status', 'payload', 'updated_at'])
+
+        # Remove any dynamically added ad-hoc steps and re-index remaining steps
+        WorkflowEngine._remove_adhoc_steps(approval_request)
 
         # Reset all steps and re-evaluate conditions
         step_definitions = {
