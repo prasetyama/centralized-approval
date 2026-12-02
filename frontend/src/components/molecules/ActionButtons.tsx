@@ -72,6 +72,15 @@ const formatFileSize = (bytes: number) => {
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 };
 
+const getMinDeliveryDate = (): string => {
+    const date = new Date();
+    date.setDate(date.getDate() + 8);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
 export const ActionButtons = ({
     onApprove,
     onReject,
@@ -195,9 +204,16 @@ export const ActionButtons = ({
 
         let hasError = false;
 
-        if (showModal === 'APPROVE' && showDlvDateForm && !dlvdate.trim()) {
-            setDlvDateError('Delivery Date is required for urgent orders');
-            hasError = true;
+        const minDeliveryDate = getMinDeliveryDate();
+
+        if (showModal === 'APPROVE' && showDlvDateForm) {
+            if (!dlvdate.trim()) {
+                setDlvDateError('Delivery Date is required for urgent orders');
+                hasError = true;
+            } else if (dlvdate < minDeliveryDate) {
+                setDlvDateError(`Delivery Date minimal H+8 dari hari ini (${minDeliveryDate})`);
+                hasError = true;
+            }
         }
 
         if (showModal === 'APPROVE') {
@@ -629,30 +645,41 @@ export const ActionButtons = ({
                                 </div>
                             )}
 
-                            {showModal === 'APPROVE' && showDlvDateForm && (
-                                <div className="space-y-2">
-                                    <div className="flex justify-between items-center">
-                                        <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                                            Delivery Date <span className="text-red-500">*</span>
-                                        </label>
-                                        {dlvDateError && <span className="text-[10px] font-bold text-red-500 uppercase animate-pulse">{dlvDateError}</span>}
+                            {showModal === 'APPROVE' && showDlvDateForm && (() => {
+                                const minDeliveryDate = getMinDeliveryDate();
+                                return (
+                                    <div className="space-y-2">
+                                        <div className="flex justify-between items-center">
+                                            <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                                Delivery Date (Tanggal Pengiriman) <span className="text-red-500">*</span>
+                                            </label>
+                                            {dlvDateError && <span className="text-[10px] font-bold text-red-500 uppercase animate-pulse">{dlvDateError}</span>}
+                                        </div>
+                                        <input
+                                            type="date"
+                                            min={minDeliveryDate}
+                                            className={cn(
+                                                "w-full rounded-xl border p-3 text-sm transition-all focus:outline-none focus:ring-4",
+                                                dlvDateError
+                                                    ? "border-red-200 bg-red-50/30 focus:ring-red-100"
+                                                    : "border-slate-200 bg-slate-50 focus:bg-white focus:ring-blue-100"
+                                            )}
+                                            value={dlvdate}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                setDlvdate(val);
+                                                if (!val.trim()) {
+                                                    setDlvDateError('Delivery Date is required for urgent orders');
+                                                } else if (val < minDeliveryDate) {
+                                                    setDlvDateError(`Delivery Date minimal H+8 dari hari ini (${minDeliveryDate})`);
+                                                } else {
+                                                    setDlvDateError(null);
+                                                }
+                                            }}
+                                        />
                                     </div>
-                                    <input
-                                        type="date"
-                                        className={cn(
-                                            "w-full rounded-xl border p-3 text-sm transition-all focus:outline-none focus:ring-4",
-                                            dlvDateError
-                                                ? "border-red-200 bg-red-50/30 focus:ring-red-100"
-                                                : "border-slate-200 bg-slate-50 focus:bg-white focus:ring-blue-100"
-                                        )}
-                                        value={dlvdate}
-                                        onChange={(e) => {
-                                            setDlvdate(e.target.value);
-                                            if (e.target.value.trim()) setDlvDateError(null);
-                                        }}
-                                    />
-                                </div>
-                            )}
+                                );
+                            })()}
 
                             {showModal === 'APPROVE' && allowAdhoc && (
                                 <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-3">
