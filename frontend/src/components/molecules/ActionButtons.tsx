@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw, UserPlus } from 'lucide-react';
 import { Button } from '@/components/atoms/Button';
 import { Card } from '@/components/atoms/Card';
-import { cn } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import { useToast } from '@/context/ToastContext';
 import { useAuth } from '@/context/AuthContext';
 import { AttachmentList } from './AttachmentList';
@@ -12,6 +12,8 @@ interface QuotationFile {
     size: number;
     type: string;
     data: string;
+    value?: string;
+    remark?: string;
 }
 
 interface ActionButtonsProps {
@@ -32,6 +34,10 @@ interface ActionButtonsProps {
     selectedQuotation?: any;
     initialPrNumber?: string;
     initialPoNumber?: string;
+    allowAdhoc?: boolean;
+    adhocUserId?: number | null;
+    adhocUserName?: string | null;
+    isRequestor?: boolean;
 }
 
 const getCleanErrorMessage = (err: any): string => {
@@ -41,7 +47,7 @@ const getCleanErrorMessage = (err: any): string => {
         err?.response?.data?.error ||
         err?.message ||
         (typeof err === 'string' ? err : '') ||
-        'Gagal memproses tindakan persetujuan';
+        'Failed to process approval action';
 
     if (typeof rawMessage === 'object') {
         try {
@@ -92,6 +98,10 @@ export const ActionButtons = ({
     selectedQuotation,
     initialPrNumber = '',
     initialPoNumber = '',
+    allowAdhoc = false,
+    adhocUserId = null,
+    adhocUserName = null,
+    isRequestor = false,
 }: ActionButtonsProps) => {
     const { addToast } = useToast();
     const [showModal, setShowModal] = useState<'APPROVE' | 'REJECT' | 'REVISE' | null>(null);
@@ -101,6 +111,9 @@ export const ActionButtons = ({
     const [prNumber, setPrNumber] = useState(initialPrNumber);
     const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>([]);
     const [selectedQuotId, setSelectedQuotId] = useState<string>('');
+    const [useAdhoc, setUseAdhoc] = useState(false);
+    const [adhocNotes, setAdhocNotes] = useState('');
+    const [adhocError, setAdhocError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [dlvDateError, setDlvDateError] = useState<string | null>(null);
     const [poError, setPoError] = useState<string | null>(null);
@@ -129,6 +142,8 @@ export const ActionButtons = ({
         const key = typeof i === 'string' ? i : i?.key;
         return key === 'approval_quotation' || key === 'selected_quotation';
     });
+
+    const isRemarkMandatory = showModal === 'REVISE' || (showModal === 'APPROVE' && Boolean(requiresApprovalQuotation));
 
     const handlePreviewQuotation = (quot: any) => {
         const target = quot.url || quot.data;
@@ -160,6 +175,8 @@ export const ActionButtons = ({
                         size: file.size,
                         type: file.type,
                         data: base64Data,
+                        value: '',
+                        remark: '',
                     }
                 ]);
             };
@@ -171,6 +188,15 @@ export const ActionButtons = ({
 
     const handleRemoveFile = (indexToRemove: number) => {
         setQuotationFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    };
+
+    const handleQuotationFieldChange = (index: number, field: 'value' | 'remark', val: string) => {
+        setQuotationFiles((prev) =>
+            prev.map((item, idx) => (idx === index ? { ...item, [field]: val } : item))
+        );
+        if (field === 'value' && quotationError && val.trim()) {
+            setQuotationError(null);
+        }
     };
 
     const handleAction = async () => {
@@ -191,24 +217,35 @@ export const ActionButtons = ({
         }
 
         if (showModal === 'APPROVE') {
+            if (requiresApprovalQuotation && !comments.trim()) {
+                setError('Remark is required');
+                hasError = true;
+            }
             if (requiresPr && !prNumber.trim()) {
-                setPrError('PR Number wajib diisi');
+                setPrError('PR Number is required');
                 hasError = true;
             }
             if (requiresPo && !poNumber.trim()) {
-                setPoError('PO Number wajib diisi');
+                setPoError('PO Number is required');
                 hasError = true;
             }
             if (requiresQuotation && quotationFiles.length === 0) {
-                setQuotationError('Lampiran file penawaran / quotation wajib diunggah (minimal 1 file)');
+                setQuotationError('Quotation attachment is required (minimum 1 file)');
+                hasError = true;
+            } else if (requiresQuotation && quotationFiles.some((f) => !f.value?.trim() || isNaN(Number(f.value)) || Number(f.value) <= 0)) {
+                setQuotationError('Valid value (> 0) is required for each quotation');
                 hasError = true;
             }
             if (requiresApprovalQuotation) {
                 const effectiveId = selectedQuotId || (availableQuotations?.length === 1 ? availableQuotations[0].id : '');
                 if (!effectiveId) {
-                    setQuotationSelectionError('Silakan pilih salah satu quotation yang disetujui');
+                    setQuotationSelectionError('Please select an approved quotation');
                     hasError = true;
                 }
+            }
+            if (allowAdhoc && useAdhoc && !adhocUserId) {
+                setAdhocError('Ad-Hoc User is not determined');
+                hasError = true;
             }
         }
 
@@ -221,11 +258,28 @@ export const ActionButtons = ({
             setPrError(null);
             setQuotationError(null);
             setQuotationSelectionError(null);
+            setAdhocError(null);
 
             const stepData: Record<string, any> = {};
             if (requiresPr && prNumber.trim()) stepData.pr_number = prNumber.trim();
             if (requiresPo && poNumber.trim()) stepData.po_number = poNumber.trim();
-            if (requiresQuotation && quotationFiles.length > 0) stepData.quotation = quotationFiles;
+            if (requiresQuotation && quotationFiles.length > 0) {
+                stepData.quotation = quotationFiles.map((f) => ({
+                    name: f.name,
+                    size: f.size,
+                    type: f.type,
+                    data: f.data,
+                    value: f.value ? Number(f.value) : undefined,
+                    remark: f.remark?.trim() || '',
+                }));
+            }
+            if (allowAdhoc && useAdhoc && adhocUserId) {
+                stepData.use_adhoc = true;
+                stepData.adhoc_approver_id = Number(adhocUserId);
+                if (adhocNotes.trim()) {
+                    stepData.adhoc_notes = adhocNotes.trim();
+                }
+            }
             if (requiresApprovalQuotation) {
                 const effectiveId = selectedQuotId || (availableQuotations?.length === 1 ? availableQuotations[0].id : '');
                 const chosen = availableQuotations?.find((q: any) => String(q.id) === String(effectiveId)) || (availableQuotations?.length === 1 ? availableQuotations[0] : null);
@@ -249,21 +303,21 @@ export const ActionButtons = ({
                     showDlvDateForm ? dlvdate : undefined,
                     Object.keys(stepData).length > 0 ? stepData : undefined
                 );
-                addToast('Pengajuan berhasil disetujui (Approved)', 'success');
+                addToast('Approval request submitted successfully', 'success');
             } else if (showModal === 'REJECT') {
                 await onReject(comments);
-                addToast('Pengajuan berhasil ditolak (Rejected)', 'success');
+                addToast('Approval request submitted successfully', 'success');
             } else if (showModal === 'REVISE') {
                 if (!comments.trim()) {
-                    setError('Alasan revisi wajib diisi');
+                    setError('Revision reason is required');
                     return;
                 }
                 if (onRevise) {
                     await onRevise(comments.trim());
                     addToast(
                         isBeforeQuotationStep
-                            ? 'Pengajuan berhasil dikembalikan ke requestor untuk revisi'
-                            : 'Pengajuan berhasil dikembalikan ke step upload quotation untuk revisi',
+                            ? 'Request is successfully returned to the requestor for revision'
+                            : 'Request is successfully returned to the quotation upload step for revision',
                         'success'
                     );
                 }
@@ -276,6 +330,9 @@ export const ActionButtons = ({
             setPrNumber('');
             setQuotationFiles([]);
             setSelectedQuotId('');
+            setUseAdhoc(false);
+            setAdhocNotes('');
+            setAdhocError(null);
         } catch (err: any) {
             const errorMessage = getCleanErrorMessage(err);
             addToast(errorMessage, 'error');
@@ -319,7 +376,10 @@ export const ActionButtons = ({
 
             {showModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4 animate-in fade-in duration-200">
-                    <Card className="w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
+                    <Card className={cn(
+                        "w-full shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto",
+                        (requiresQuotation || requiresApprovalQuotation) ? "max-w-lg" : "max-w-md"
+                    )}>
                         <div className="p-6 space-y-4">
                             <div className="flex items-center gap-3">
                                 <div className={cn(
@@ -339,8 +399,8 @@ export const ActionButtons = ({
                             <p className="text-sm text-slate-500 font-medium leading-relaxed">
                                 {showModal === 'REVISE'
                                     ? (isBeforeQuotationStep
-                                        ? 'Pengajuan akan dikembalikan ke requestor agar formulir pengajuan dapat direvisi dan disesuaikan.'
-                                        : 'Pengajuan akan dikembalikan ke step upload quotation agar penawaran harga dapat diperbarui.')
+                                        ? 'The submission will be returned to the requestor so that the submission form can be revised and adjusted.'
+                                        : 'The submission will be returned to the quotation upload step so that the quotation can be updated.')
                                     : `You are about to ${showModal.toLowerCase()} this request. Please provide any required information or comments.`}
                             </p>
 
@@ -354,7 +414,7 @@ export const ActionButtons = ({
                                     </div>
                                     <input
                                         type="text"
-                                        placeholder="Contoh: PR-2026/09/00042 atau PR/IT/2026/001"
+                                        placeholder="Example: PR-2026/09/00042 or PR/IT/2026/001"
                                         className={cn(
                                             "w-full rounded-xl border p-3 text-sm transition-all focus:outline-none focus:ring-4",
                                             prError ? "border-red-300 bg-red-50/30" : "border-slate-200 bg-slate-50 focus:bg-white"
@@ -378,7 +438,7 @@ export const ActionButtons = ({
                                     </div>
                                     <input
                                         type="text"
-                                        placeholder="Contoh: PO-2026/09/00142"
+                                        placeholder="Example: PO-2026/09/00142"
                                         className={cn(
                                             "w-full rounded-xl border p-3 text-sm transition-all focus:outline-none focus:ring-4",
                                             poError ? "border-red-300 bg-red-50/30" : "border-slate-200 bg-slate-50 focus:bg-white"
@@ -397,7 +457,7 @@ export const ActionButtons = ({
                                     <div className="flex justify-between items-center">
                                         <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                                             <Paperclip size={14} className="text-indigo-600" />
-                                            Attachment Quotation / Penawaran <span className="text-red-500">*</span>
+                                            Attachment Quotation <span className="text-red-500">*</span>
                                         </label>
                                         {quotationError && <span className="text-[10px] font-bold text-red-500 uppercase">{quotationError}</span>}
                                     </div>
@@ -405,8 +465,8 @@ export const ActionButtons = ({
                                     {/* Upload Trigger Area */}
                                     <label className="border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 hover:bg-indigo-50/20 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all">
                                         <UploadCloud size={28} className="text-indigo-500 mb-1" />
-                                        <span className="text-xs font-semibold text-slate-700">Klik untuk mengunggah file penawaran</span>
-                                        <span className="text-[11px] text-slate-400 mt-0.5">Bisa milih lebih dari 1 file (PDF, Image, Doc, etc)</span>
+                                        <span className="text-xs font-semibold text-slate-700">Upload Attachment</span>
+                                        <span className="text-[11px] text-slate-400 mt-0.5">Can upload multiple files (PDF, Image, Doc, etc)</span>
                                         <input
                                             type="file"
                                             multiple
@@ -417,22 +477,53 @@ export const ActionButtons = ({
 
                                     {/* Attached Files List */}
                                     {quotationFiles.length > 0 && (
-                                        <div className="space-y-1.5 max-h-40 overflow-y-auto pt-1">
+                                        <div className="space-y-2.5 max-h-64 overflow-y-auto pt-1 pr-0.5">
                                             {quotationFiles.map((file, idx) => (
-                                                <div key={idx} className="flex items-center justify-between p-2 rounded-lg bg-slate-100/70 border border-slate-200 text-xs">
-                                                    <div className="flex items-center gap-2 truncate pr-2">
-                                                        <FileText size={16} className="text-indigo-600 shrink-0" />
-                                                        <span className="font-medium text-slate-800 truncate">{file.name}</span>
-                                                        <span className="text-[10px] text-slate-400 shrink-0">({formatFileSize(file.size)})</span>
+                                                <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-2 truncate">
+                                                            <FileText size={16} className="text-indigo-600 shrink-0" />
+                                                            <span className="font-semibold text-slate-800 truncate">{file.name}</span>
+                                                            <span className="text-[10px] text-slate-400 shrink-0">({formatFileSize(file.size)})</span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveFile(idx)}
+                                                            className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-slate-200 shrink-0"
+                                                            title="Hapus file"
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveFile(idx)}
-                                                        className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-slate-200"
-                                                        title="Hapus file"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
+
+                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                        <div>
+                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                                                                Value <span className="text-red-500">*</span>
+                                                            </label>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                step="any"
+                                                                placeholder="e.g. 15000000"
+                                                                value={file.value ?? ''}
+                                                                onChange={(e) => handleQuotationFieldChange(idx, 'value', e.target.value)}
+                                                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                                                                Remark
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                placeholder="Vendor / notes..."
+                                                                value={file.remark ?? ''}
+                                                                onChange={(e) => handleQuotationFieldChange(idx, 'remark', e.target.value)}
+                                                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             ))}
                                         </div>
@@ -475,14 +566,26 @@ export const ActionButtons = ({
                                                             >
                                                                 {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
                                                             </div>
-                                                            <div className="truncate">
-                                                                <p className="text-xs font-bold text-slate-800 truncate">{quot.name}</p>
+                                                            <div className="truncate space-y-0.5">
+                                                                <div className="flex items-center gap-2 flex-wrap">
+                                                                    <p className="text-xs font-bold text-slate-800 truncate">{quot.name}</p>
+                                                                    {quot.value !== undefined && quot.value !== null && String(quot.value).trim() !== '' && (
+                                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                                                            {!isNaN(Number(quot.value)) ? formatCurrency(Number(quot.value)) : quot.value}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                                 <p className="text-[11px] text-slate-400">
                                                                     {quot.size ? formatFileSize(quot.size) : 'Berkas Penawaran'} {quot.source ? `• ${quot.source}` : ''}
                                                                 </p>
+                                                                {quot.remark && (
+                                                                    <p className="text-[11px] text-slate-600 truncate" title={quot.remark}>
+                                                                        Remark: {quot.remark}
+                                                                    </p>
+                                                                )}
                                                             </div>
                                                         </div>
-                                                        {(quot.url || quot.data) && (
+                                                        {!isRequestor && (quot.url || quot.data) && (
                                                             <button
                                                                 type="button"
                                                                 onClick={(e) => {
@@ -491,7 +594,7 @@ export const ActionButtons = ({
                                                                 }}
                                                                 className="text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg shrink-0 transition-colors flex items-center gap-1"
                                                             >
-                                                                <Eye size={12} /> Buka
+                                                                <Eye size={12} /> Open
                                                             </button>
                                                         )}
                                                     </div>
@@ -502,10 +605,10 @@ export const ActionButtons = ({
                                         <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs space-y-1">
                                             <p className="font-bold flex items-center gap-1.5">
                                                 <AlertTriangle size={14} className="text-amber-600" />
-                                                Belum Ada Berkas Quotation
+                                                No Attachment Found
                                             </p>
                                             <p className="text-amber-700">
-                                                Tidak ditemukan berkas penawaran yang diunggah oleh purchasing di step sebelumnya.
+                                                No attachment found in the previous step.
                                             </p>
                                         </div>
                                     )}
@@ -518,18 +621,21 @@ export const ActionButtons = ({
                                     <div className="flex flex-col gap-1">
                                         <span className="font-bold text-emerald-800 flex items-center gap-1.5 uppercase tracking-wide text-[10px]">
                                             <CheckCircle2 size={13} className="text-emerald-600" />
-                                            Quotation Terpilih
+                                            Selected Quotation
                                         </span>
                                         {(selectedQuotation.url || selectedQuotation.quotation) && (
                                             <AttachmentList
                                                 compact
+                                                hideActions={isRequestor}
                                                 attachments={[
                                                     {
                                                         id: `selected-att-1`,
                                                         name: selectedQuotation.quotation.name,
                                                         size: selectedQuotation.quotation.size,
                                                         type: selectedQuotation.quotation.type,
-                                                        data: selectedQuotation.quotation.data
+                                                        data: selectedQuotation.quotation.data,
+                                                        value: selectedQuotation.quotation.value,
+                                                        remark: selectedQuotation.quotation.remark,
                                                     }
                                                 ]}
                                                 selectedQuotation={selectedQuotation.quotation}
@@ -575,12 +681,73 @@ export const ActionButtons = ({
                                 );
                             })()}
 
+                            {showModal === 'APPROVE' && allowAdhoc && (
+                                <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 space-y-3">
+                                    <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={useAdhoc}
+                                            onChange={(e) => {
+                                                setUseAdhoc(e.target.checked);
+                                                if (!e.target.checked) {
+                                                    setAdhocNotes('');
+                                                    setAdhocError(null);
+                                                }
+                                            }}
+                                            className="h-4 w-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                                        />
+                                        <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                                            <UserPlus size={14} className="text-indigo-600" />
+                                            Add Ad-Hoc Approval (Optional)
+                                        </span>
+                                    </label>
+
+                                    {useAdhoc && (
+                                        <div className="space-y-2.5 pt-1 border-t border-indigo-100">
+                                            <div className="space-y-1">
+                                                <div className="flex justify-between items-center">
+                                                    <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                                        Ad-Hoc Approver
+                                                    </label>
+                                                    {adhocError && (
+                                                        <span className="text-[10px] font-bold text-red-500 uppercase">{adhocError}</span>
+                                                    )}
+                                                </div>
+                                                <div
+                                                    className={cn(
+                                                        "w-full rounded-xl border p-2.5 text-xs font-semibold bg-slate-100 text-slate-700",
+                                                        adhocError || !adhocUserId ? "border-red-300 text-red-600" : "border-slate-200"
+                                                    )}
+                                                >
+                                                    {adhocUserName || 'Not determined'}
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-1">
+                                                <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                                    Ad-Hoc Instruction (Optional)
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    placeholder="Example: Please verify the final negotiated price"
+                                                    value={adhocNotes}
+                                                    onChange={(e) => setAdhocNotes(e.target.value)}
+                                                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <div className="space-y-2">
                                 <div className="flex justify-between items-center">
                                     <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                                         {showModal === 'REVISE' ? (
-                                            <>Alasan Revisi <span className="text-red-500">*</span></>
-                                        ) : 'Remark'}
+                                            <>Revision Reason <span className="text-red-500">*</span></>
+                                        ) : (
+                                            <>Remark {isRemarkMandatory && <span className="text-red-500">*</span>}</>
+                                        )}
                                     </label>
                                     {error && <span className="text-[10px] font-bold text-red-500 uppercase animate-pulse">{error}</span>}
                                 </div>
@@ -594,8 +761,8 @@ export const ActionButtons = ({
                                     placeholder={
                                         showModal === 'REVISE'
                                             ? (isBeforeQuotationStep
-                                                ? "Jelaskan alasan mengapa formulir pengajuan ini perlu direvisi oleh requestor..."
-                                                : "Jelaskan alasan mengapa quotation / pengajuan ini perlu direvisi...")
+                                                ? "Explain why this submission needs to be revised by the requestor..."
+                                                : "Explain why this quotation / submission needs to be revised...")
                                             : "Type your feedback here..."
                                     }
                                     value={comments}
@@ -633,7 +800,7 @@ export const ActionButtons = ({
                                     onClick={handleAction}
                                     loading={isLoading}
                                 >
-                                    {showModal === 'REVISE' ? 'Kirim Revisi' : `Confirm ${showModal?.toLowerCase()}`}
+                                    {showModal === 'REVISE' ? 'Submit Revision' : `Confirm ${showModal?.toLowerCase()}`}
                                 </Button>
                             </div>
                         </div>

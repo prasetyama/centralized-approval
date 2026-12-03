@@ -17,12 +17,39 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 import logging
 from core.gsheet_sync_service import GSheetSyncError, sync_cc_emails_from_gsheet
+import csv
+import io
+import os
+import re
+import urllib.parse
+import requests
+from django.conf import settings
+from google.oauth2 import service_account
+from google.auth.transport.requests import Request as GoogleAuthRequest
+import openpyxl
 
 
 class StandardResultsSetPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
     max_page_size = 1000
+
+
+class PRNonTradePagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'limit'
+    max_page_size = 1000
+
+    def get_page_size(self, request):
+        for param in ('limit', 'page_size'):
+            if param in request.query_params:
+                try:
+                    val = int(request.query_params[param])
+                    if val > 0:
+                        return min(val, self.max_page_size)
+                except (KeyError, ValueError, TypeError):
+                    pass
+        return self.page_size
 
 from core.models import (
     Module, Role, User, WorkflowDefinition, WorkflowStepDefinition,
@@ -159,7 +186,7 @@ class WorkflowDetailView(generics.RetrieveAPIView):
     queryset = ApprovalRequest.objects.select_related(
         'module', 'workflow', 'requester'
     ).prefetch_related(
-        Prefetch('steps', queryset=ApprovalStep.objects.exclude(status='ADDITIONAL')),
+        Prefetch('steps', queryset=ApprovalStep.objects.exclude(status='ADDITIONAL').select_related('locked_by')),
         'audit_logs',
         Prefetch('watchers', queryset=RequestWatcher.objects.filter(deleted_at=None).select_related('user'))
     )
@@ -199,6 +226,51 @@ class WorkflowDetailView(generics.RetrieveAPIView):
             raise ValidationError("You are not authorized to view this request.")
 
 
+class WorkflowStepLockView(generics.GenericAPIView):
+    """
+    POST /api/v1/workflow/<id>/lock
+        Acquire/renew lease lock on the active step (or unlock if {"action": "unlock"}).
+    DELETE /api/v1/workflow/<id>/lock
+        Release lease lock on the active step if held by request.user.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        action_type = (request.data.get('action') or 'lock').strip().lower()
+        if action_type == 'unlock':
+            WorkflowEngine.release_step_lock(pk, request.user)
+            return Response({
+                'success': True,
+                'data': {'unlocked': True},
+            })
+
+        acquired, step = WorkflowEngine.acquire_step_lock(pk, request.user, ttl_seconds=120)
+        is_locked = step.is_actively_locked() if step else False
+        is_locked_by_other = step.is_locked_by_other(request.user) if step else False
+        locked_by_user = step.locked_by if (is_locked and step) else None
+
+        return Response({
+            'success': True,
+            'data': {
+                'acquired': acquired,
+                'is_locked': is_locked,
+                'is_locked_by_other': is_locked_by_other,
+                'locked_by': locked_by_user.id if locked_by_user else None,
+                'locked_by_name': (locked_by_user.get_full_name() or locked_by_user.username) if locked_by_user else None,
+                'locked_by_email': locked_by_user.email if locked_by_user else None,
+                'locked_at': step.locked_at if is_locked else None,
+                'lock_expires_at': step.lock_expires_at if is_locked else None,
+            },
+        })
+
+    def delete(self, request, pk):
+        WorkflowEngine.release_step_lock(pk, request.user)
+        return Response({
+            'success': True,
+            'data': {'unlocked': True},
+        })
+
+
 class WorkflowApproveView(generics.GenericAPIView):
     """
     POST /api/v1/workflow/<id>/approve
@@ -223,6 +295,14 @@ class WorkflowApproveView(generics.GenericAPIView):
             step_data['quotation'] = serializer.validated_data['quotation']
         if serializer.validated_data.get('approval_quotation'):
             step_data['approval_quotation'] = serializer.validated_data['approval_quotation']
+        if serializer.validated_data.get('use_adhoc'):
+            step_data['use_adhoc'] = serializer.validated_data['use_adhoc']
+        if serializer.validated_data.get('adhoc_approver_id'):
+            step_data['adhoc_approver_id'] = serializer.validated_data['adhoc_approver_id']
+        if serializer.validated_data.get('adhoc_step_name'):
+            step_data['adhoc_step_name'] = serializer.validated_data['adhoc_step_name']
+        if serializer.validated_data.get('adhoc_notes'):
+            step_data['adhoc_notes'] = serializer.validated_data['adhoc_notes']
 
         try:
             approval_request = WorkflowEngine.approve_step(
@@ -300,7 +380,7 @@ class WorkflowReviseView(generics.GenericAPIView):
             serializer.is_valid(raise_exception=True)
             comments = serializer.validated_data.get('comments', '')
             if not comments.strip():
-                raise ValidationError("Komentar alasan revisi wajib diisi.")
+                raise ValidationError("Revision comments are required.")
 
             try:
                 approval_request = WorkflowEngine.revise_step(
@@ -314,15 +394,15 @@ class WorkflowReviseView(generics.GenericAPIView):
                     "[Core.Views] Failed to revise workflow %s by user %s: %s",
                     pk, request.user.username, str(e), exc_info=True
                 )
-                raise ValidationError(f"Gagal melakukan revisi: {str(e)}")
+                raise ValidationError(f"Failed to revise request: {str(e)}")
 
             return Response({
                 'success': True,
                 'data': ApprovalRequestDetailSerializer(approval_request).data,
                 'message': (
-                    'Pengajuan berhasil dikembalikan ke pemohon untuk revisi formulir PR.'
+                    'Request successfully returned to the requester for PR form revision.'
                     if approval_request.status == ApprovalRequest.Status.REVISED
-                    else 'Pengajuan berhasil dikembalikan ke step upload quotation untuk revisi.'
+                    else 'Request successfully returned to quotation upload step for revision.'
                 ),
             })
         elif req_obj.status in (ApprovalRequest.Status.REJECTED, ApprovalRequest.Status.REVISED):
@@ -339,7 +419,7 @@ class WorkflowReviseView(generics.GenericAPIView):
                     "[Core.Views] Failed to resubmit revised workflow %s by user %s: %s",
                     pk, request.user.username, str(e), exc_info=True
                 )
-                raise ValidationError(f"Gagal submit revisi: {str(e)}")
+                raise ValidationError(f"Failed to submit revision: {str(e)}")
 
             return Response({
                 'success': True,
@@ -353,22 +433,22 @@ class WorkflowReviseView(generics.GenericAPIView):
 class WorkflowDelegateView(generics.GenericAPIView):
     """
     POST /api/v1/workflow/<id>/delegate
-    Delegate/reassign the current step to another user.
+    Redirect/reassign the current active approval step to another user (Admin only).
     """
     serializer_class = DelegateRequestSerializer
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
         if not request.user.is_superuser:
-            logging.getLogger(__name__).error("[Core.Views] Unauthorized delegate for workflow id %s by user %s", pk, request.user.username)
-            return Response({'error': 'Only superusers can delegate steps.'}, status=status.HTTP_403_FORBIDDEN)
+            logging.getLogger(__name__).error("[Core.Views] Unauthorized redirect for workflow id %s by user %s", pk, request.user.username)
+            return Response({'error': 'Only admin users can redirect approval steps.'}, status=status.HTTP_403_FORBIDDEN)
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         try:
             new_assignee = User.objects.get(id=serializer.validated_data['new_assignee_id'])
-        except User.DoesNotExist:
+        except User.DoesNotExist as e:
             logging.getLogger(__name__).error("[Core.Views] New assignee not found: %s", str(e), exc_info=True)
             return Response({'error': 'New assignee not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -380,16 +460,142 @@ class WorkflowDelegateView(generics.GenericAPIView):
             ip_address=_get_client_ip(request),
         )
 
+        new_assignee_name = new_assignee.get_full_name() or new_assignee.username
         return Response({
             'success': True,
             'data': ApprovalRequestDetailSerializer(approval_request).data,
-            'message': f'Step delegated to {new_assignee.username}.',
+            'message': f'Approval step redirected to {new_assignee_name}.',
         })
 
 
 # ─────────────────────────────────────────────
 # Inbox Endpoint
 # ─────────────────────────────────────────────
+
+def _apply_approval_request_filters_and_sort(queryset, query_params):
+    """
+    Shared annotation, filtering, and sorting for InboxView and HistoryView.
+    """
+    from django.db.models import OuterRef, Subquery, Value, CharField, Case, When
+    from django.db.models.functions import Coalesce, NullIf
+    from django.db.models.fields.json import KeyTextTransform
+    from django.utils.dateparse import parse_date
+    from datetime import datetime as dt, time as dt_time
+
+    first_org_dept = Subquery(
+        OrganizationStructure.objects.filter(
+            user=OuterRef('requester_id')
+        ).values('department__name')[:1],
+        output_field=CharField()
+    )
+    queryset = queryset.annotate(
+        dept_sort=Coalesce(
+            NullIf(KeyTextTransform('requester_department', 'payload'), Value('')),
+            NullIf(KeyTextTransform('department', 'payload'), Value('')),
+            first_org_dept,
+            Value(''),
+            output_field=CharField()
+        ),
+        purchase_type_sort=Coalesce(
+            NullIf(KeyTextTransform('purchase_type', 'payload'), Value('')),
+            Value(''),
+            output_field=CharField()
+        ),
+        asset_type_sort=Case(
+            When(
+                purchase_type_sort='non_asset',
+                then=Value('')
+            ),
+            default=Coalesce(
+                NullIf(KeyTextTransform('asset_type', 'payload'), Value('')),
+                Value(''),
+                output_field=CharField()
+            ),
+            output_field=CharField()
+        ),
+    )
+
+    # Filtering
+    module_code = query_params.get('module')
+    if module_code:
+        queryset = queryset.filter(module__code=module_code)
+
+    priority = query_params.get('priority')
+    if priority:
+        queryset = queryset.filter(priority=priority)
+
+    status_param = query_params.get('status')
+    if status_param:
+        queryset = queryset.filter(status=status_param)
+
+    department = query_params.get('department')
+    if department:
+        queryset = queryset.filter(dept_sort__iexact=department)
+
+    purchase_type = query_params.get('purchase_type')
+    if purchase_type:
+        queryset = queryset.filter(purchase_type_sort=purchase_type)
+
+    asset_type = query_params.get('asset_type')
+    if asset_type:
+        queryset = queryset.filter(asset_type_sort=asset_type)
+
+    start_date = query_params.get('start_date')
+    if start_date:
+        parsed_start = parse_date(start_date)
+        if parsed_start:
+            dt_start = timezone.make_aware(dt.combine(parsed_start, dt_time.min))
+            queryset = queryset.filter(created_at__gte=dt_start)
+
+    end_date = query_params.get('end_date')
+    if end_date:
+        parsed_end = parse_date(end_date)
+        if parsed_end:
+            dt_end = timezone.make_aware(dt.combine(parsed_end, dt_time.max))
+            queryset = queryset.filter(created_at__lte=dt_end)
+
+    search = query_params.get('search')
+    if search:
+        queryset = queryset.filter(
+            Q(title__icontains=search) |
+            Q(reference_id__icontains=search) |
+            Q(requester__first_name__icontains=search) |
+            Q(requester__last_name__icontains=search) |
+            Q(requester__username__icontains=search) |
+            Q(dept_sort__icontains=search)
+        )
+
+    # Ordering / Sorting
+    ordering = query_params.get('ordering')
+    allowed_ordering = {
+        'created_at': 'created_at',
+        '-created_at': '-created_at',
+        'title': 'title',
+        '-title': '-title',
+        'reference_id': 'reference_id',
+        '-reference_id': '-reference_id',
+        'status': 'status',
+        '-status': '-status',
+        'priority': 'priority',
+        '-priority': '-priority',
+        'module': 'module__name',
+        '-module': '-module__name',
+        'requester': 'requester__first_name',
+        '-requester': '-requester__first_name',
+        'department': 'dept_sort',
+        '-department': '-dept_sort',
+        'purchase_type': 'purchase_type_sort',
+        '-purchase_type': '-purchase_type_sort',
+        'asset_type': 'asset_type_sort',
+        '-asset_type': '-asset_type_sort',
+    }
+    if ordering and ordering in allowed_ordering:
+        queryset = queryset.order_by(allowed_ordering[ordering])
+    else:
+        queryset = queryset.order_by('-created_at')
+
+    return queryset
+
 
 class InboxView(generics.ListAPIView):
     """
@@ -444,24 +650,7 @@ class InboxView(generics.ListAPIView):
                 )
 
             queryset = queryset.select_related('module', 'requester').distinct()
-
-            # Filtering
-            module_code = self.request.query_params.get('module')
-            if module_code:
-                queryset = queryset.filter(module__code=module_code)
-
-            priority = self.request.query_params.get('priority')
-            if priority:
-                queryset = queryset.filter(priority=priority)
-
-            search = self.request.query_params.get('search')
-            if search:
-                queryset = queryset.filter(
-                    Q(title__icontains=search) |
-                    Q(reference_id__icontains=search)
-                )
-
-            return queryset
+            return _apply_approval_request_filters_and_sort(queryset, self.request.query_params)
 
         except Exception as e:
             logging.getLogger(__name__).error(
@@ -499,23 +688,7 @@ class HistoryView(generics.ListAPIView):
                 id__in=request_ids
             ).select_related('module', 'requester')
 
-            # Filtering
-            module_code = self.request.query_params.get('module')
-            if module_code:
-                queryset = queryset.filter(module__code=module_code)
-
-            status_param = self.request.query_params.get('status')
-            if status_param:
-                queryset = queryset.filter(status=status_param)
-
-            search = self.request.query_params.get('search')
-            if search:
-                queryset = queryset.filter(
-                    Q(title__icontains=search) |
-                    Q(reference_id__icontains=search)
-                )
-
-            return queryset
+            return _apply_approval_request_filters_and_sort(queryset, self.request.query_params)
 
         except Exception as e:
             logging.getLogger(__name__).error(
@@ -923,7 +1096,9 @@ class RoleViewSet(viewsets.ModelViewSet):
 
 class UserViewSet(viewsets.ModelViewSet):
     """CRUD for Users."""
-    queryset = User.objects.prefetch_related(
+    queryset = User.objects.select_related(
+        'primary_company'
+    ).prefetch_related(
         'user_roles__role',
         'org_positions__company',
         'org_positions__department__company'
@@ -932,6 +1107,35 @@ class UserViewSet(viewsets.ModelViewSet):
     pagination_class = StandardResultsSetPagination
     search_fields = ['username', 'first_name', 'last_name', 'email']
     filterset_fields = ['user_roles__role', 'division', 'is_active', 'is_approver']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        same_company = str(self.request.query_params.get('same_company', '')).lower() in ('true', '1', 'yes')
+        company_id_param = self.request.query_params.get('company_id')
+
+        target_company_ids = []
+        if company_id_param:
+            try:
+                target_company_ids = [int(company_id_param)]
+            except (ValueError, TypeError):
+                target_company_ids = []
+        elif same_company and self.request.user and self.request.user.is_authenticated:
+            target_company_ids = self.request.user.get_company_ids()
+
+        if same_company or company_id_param:
+            if not target_company_ids:
+                return qs.none()
+            qs = qs.filter(
+                Q(primary_company_id__in=target_company_ids) |
+                Q(org_positions__company_id__in=target_company_ids) |
+                Q(org_positions__department__company_id__in=target_company_ids) |
+                Q(dept_approver_1__company_id__in=target_company_ids) |
+                Q(dept_approver_2__company_id__in=target_company_ids) |
+                Q(dept_approver_3__company_id__in=target_company_ids) |
+                Q(headed_departments__company_id__in=target_company_ids)
+            ).distinct()
+
+        return qs
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -1198,20 +1402,341 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='sync-gsheet')
     def sync_gsheet(self, request):
         """
-        Synchronize CC email configurations directly from a Google Sheet tab.
+        Synchronize CC email configurations directly from a Google Sheet tab (default: 'RD Shipment').
+        Supports both public/link-shared sheets and private sheets shared with the Service Account.
         """
 
-        try:
-            result = sync_cc_emails_from_gsheet(
-                sheet_url=request.data.get('sheet_url'),
-                sheet_name=request.data.get('sheet_name'),
-                subject=request.data.get('subject'),
-                sync_mode=request.data.get('sync_mode'),
-                created_by=request.user if request.user.is_authenticated else None,
+        default_url = 'https://docs.google.com/spreadsheets/d/1r7vi_SW8vh8jc3YI5h5RGkSBZQ_IVGCGpb2Oi9origM/edit?gid=0#gid=0'
+        sheet_url = str(request.data.get('sheet_url') or default_url).strip()
+        sheet_name = str(request.data.get('sheet_name') or 'Distributor').strip()
+        subject_val = str(request.data.get('subject') or 'eorder information').strip()
+        sync_mode = str(request.data.get('sync_mode') or 'mirror').strip().lower()
+
+        if not subject_val:
+            subject_val = 'eorder information'
+
+        # Extract spreadsheet_id and gid from URL
+        id_match = re.search(r'/spreadsheets/d/([a-zA-Z0-9-_]+)', sheet_url)
+        spreadsheet_id = id_match.group(1) if id_match else sheet_url
+        gid_match = re.search(r'[?&#]gid=([0-9]+)', sheet_url)
+        gid = gid_match.group(1) if gid_match else '0'
+
+        if not spreadsheet_id or '/' in spreadsheet_id:
+            return Response(
+                {'detail': 'URL Google Sheet tidak valid. Pastikan URL mengandung ID Spreadsheet.'},
+                status=status.HTTP_400_BAD_REQUEST
             )
-            return Response(result, status=status.HTTP_200_OK)
-        except GSheetSyncError as exc:
-            return Response({'detail': exc.message}, status=exc.status_code)
+
+        sa_email = os.getenv('GDRIVE_EMAIL')
+        sa_path = getattr(
+            settings,
+            'GOOGLE_SERVICE_ACCOUNT_FILE',
+            os.path.join(settings.BASE_DIR, os.getenv('GDRIVE_CREDENTIALS'))
+        )
+
+        rows = None
+        fetch_error_details = []
+
+        def _parse_csv_bytes(content_bytes):
+            try:
+                text = content_bytes.decode('utf-8-sig')
+            except UnicodeDecodeError:
+                text = content_bytes.decode('latin-1')
+            return list(csv.reader(io.StringIO(text)))
+
+        def _is_valid_csv_response(resp):
+            if resp.status_code != 200:
+                return False
+            if 'accounts.google.com' in resp.url or 'ServiceLogin' in resp.url:
+                return False
+            sample = resp.text[:300].lstrip().lower()
+            if sample.startswith('<!doctype html') or sample.startswith('<html'):
+                return False
+            return True
+
+        # 1. Try Service Account authentication first (if credentials file exists)
+        if os.path.exists(sa_path):
+            try:
+
+                creds = service_account.Credentials.from_service_account_file(
+                    sa_path,
+                    scopes=[
+                        'https://www.googleapis.com/auth/drive.readonly',
+                        'https://www.googleapis.com/auth/spreadsheets.readonly',
+                    ]
+                )
+                sa_email = getattr(creds, 'service_account_email', sa_email) or sa_email
+                creds.refresh(GoogleAuthRequest())
+                auth_headers = {'Authorization': f'Bearer {creds.token}'}
+
+                # 1a. Try authenticated gviz CSV export by sheet_name
+                if sheet_name:
+                    gviz_url = f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/gviz/tq?tqx=out:csv&sheet={urllib.parse.quote(sheet_name)}"
+                    resp = requests.get(gviz_url, headers=auth_headers, timeout=20)
+                    if _is_valid_csv_response(resp):
+                        rows = _parse_csv_bytes(resp.content)
+
+                # 1b. Try authenticated export CSV by gid
+                if rows is None and gid:
+                    export_url = f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/export?format=csv&gid={gid}"
+                    resp = requests.get(export_url, headers=auth_headers, timeout=20)
+                    if _is_valid_csv_response(resp):
+                        rows = _parse_csv_bytes(resp.content)
+
+                # 1c. Try Google Drive API .xlsx export and parse exact sheet tab via openpyxl
+                if rows is None:
+                    drive_export_url = (
+                        f"https://www.googleapis.com/drive/v3/files/{spreadsheet_id}/export"
+                        f"?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    )
+                    resp = requests.get(drive_export_url, headers=auth_headers, timeout=30)
+                    if resp.status_code == 200:
+                        wb = openpyxl.load_workbook(io.BytesIO(resp.content), data_only=True)
+                        target_ws = None
+                        if sheet_name:
+                            for name in wb.sheetnames:
+                                if name.strip().lower() == sheet_name.strip().lower():
+                                    target_ws = wb[name]
+                                    break
+                            if target_ws is None:
+                                return Response(
+                                    {
+                                        'detail': (
+                                            f"Tab '{sheet_name}' tidak ditemukan di Google Sheet. "
+                                            f"Tab yang tersedia: {', '.join(wb.sheetnames)}"
+                                        )
+                                    },
+                                    status=status.HTTP_400_BAD_REQUEST
+                                )
+                        else:
+                            target_ws = wb.active
+
+                        rows = [
+                            [str(cell).strip() if cell is not None else '' for cell in row]
+                            for row in target_ws.iter_rows(values_only=True)
+                        ]
+                    else:
+                        fetch_error_details.append(f"Drive API HTTP {resp.status_code}")
+            except Exception as sa_exc:
+                logger.warning(f"Service account Google Sheet fetch warning: {sa_exc}")
+                fetch_error_details.append(str(sa_exc))
+
+        # 2. Fallback: Try Public / Anyone-with-link CSV export
+        if rows is None:
+            try:
+                if sheet_name:
+                    pub_gviz_url = f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/gviz/tq?tqx=out:csv&sheet={urllib.parse.quote(sheet_name)}"
+                    resp = requests.get(pub_gviz_url, timeout=20, allow_redirects=True)
+                    if _is_valid_csv_response(resp):
+                        rows = _parse_csv_bytes(resp.content)
+
+                if rows is None and gid:
+                    pub_export_url = f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/export?format=csv&gid={gid}"
+                    resp = requests.get(pub_export_url, timeout=20, allow_redirects=True)
+                    if _is_valid_csv_response(resp):
+                        rows = _parse_csv_bytes(resp.content)
+            except Exception as pub_exc:
+                logger.warning(f"Public Google Sheet fetch warning: {pub_exc}")
+                fetch_error_details.append(str(pub_exc))
+
+        if rows is None:
+            return Response(
+                {
+                    'detail': (
+                        f"Gagal mengakses Google Sheet (Tab '{sheet_name}'). "
+                        f"Pastikan file Google Sheet telah di-share (Viewer) ke email Service Account: "
+                        f"{sa_email} atau atur General Access menjadi 'Anyone with the link can view'."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not rows:
+            return Response(
+                {'detail': f"Data pada tab '{sheet_name}' di Google Sheet kosong."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Locate the header row within the first 15 rows
+        header_row_idx = None
+        ship_to_idx = None
+        email_indices = []
+
+        ship_to_aliases = {
+            'ship_to', 'shipto', 'ship_to_code', 'ship_to_id', 'ship_to_no',
+            'shiptord', 'ship_to_rd', 'shipto_rd', 'kode_shipto', 'kode_ship_to', 'id_shipto',
+            'rd_code', 'kode_rd', 'customer_code', 'cust_id', 'rd'
+        }
+        email_aliases = {
+            'email', 'emails', 'cc_email', 'cc_emails', 'email_address',
+            'email_addresses', 'email_rd', 'pic_email', 'alamat_email',
+            'email_cc', 'email_distributor', 'email_pic',
+            'eorder_notification', 'eorder_notifications', 'notification', 'notifications',
+            'eorder_notif', 'eorder_notification_email'
+        }
+
+        for r_idx, row in enumerate(rows[:15]):
+            cand_ship_to = None
+            cand_emails = []
+            for c_idx, cell in enumerate(row):
+                cleaned = re.sub(r'[^a-z0-9]+', '_', str(cell).strip().lower()).strip('_')
+                if not cleaned:
+                    continue
+                if cand_ship_to is None and (
+                    cleaned in ship_to_aliases
+                    or ('ship' in cleaned and 'to' in cleaned)
+                    or 'shipto' in cleaned
+                    or (c_idx == 0 and ('shipto' in cleaned or 'rd' in cleaned or 'ship' in cleaned))
+                ):
+                    cand_ship_to = c_idx
+                elif (
+                    cleaned in email_aliases
+                    or 'email' in cleaned
+                    or 'e_mail' in cleaned
+                    or 'notification' in cleaned
+                    or 'notif' in cleaned
+                    or (c_idx == 4 and ('eorder' in cleaned or 'notif' in cleaned))
+                ):
+                    cand_emails.append(c_idx)
+
+            if cand_ship_to is not None and cand_emails:
+                header_row_idx = r_idx
+                ship_to_idx = cand_ship_to
+                email_indices = cand_emails
+                break
+
+        # Fallback specifically for tab Distributor or 5+ columns with Kolom A (Ship To) & Kolom E (eOrder Notification)
+        if (header_row_idx is None or ship_to_idx is None or not email_indices) and rows:
+            for r_idx, row in enumerate(rows[:15]):
+                if len(row) > 4:
+                    col_a = re.sub(r'[^a-z0-9]+', '_', str(row[0]).strip().lower()).strip('_')
+                    col_e = re.sub(r'[^a-z0-9]+', '_', str(row[4]).strip().lower()).strip('_')
+                    if ('shipto' in col_a or 'rd' in col_a or 'ship' in col_a) and (
+                        'notif' in col_e or 'eorder' in col_e or 'mail' in col_e
+                    ):
+                        header_row_idx = r_idx
+                        ship_to_idx = 0
+                        email_indices = [4]
+                        break
+
+            # Fallback if first row is header and has at least 5 columns
+            if header_row_idx is None and len(rows) > 1 and len(rows[0]) > 4:
+                first_cell = str(rows[0][0]).strip()
+                if not first_cell.isdigit():
+                    header_row_idx = 0
+                    ship_to_idx = 0
+                    email_indices = [4]
+
+        if header_row_idx is None or ship_to_idx is None or not email_indices:
+            first_non_empty = next((r for r in rows[:5] if any(str(c).strip() for c in r)), [])
+            return Response(
+                {
+                    'detail': (
+                        f"Header kolom pada tab '{sheet_name}' tidak dikenali. "
+                        f"Pastikan terdapat Kolom A (Ship To RD) dan Kolom E (eOrder Notification). "
+                        f"(Header terdeteksi: {', '.join([str(c) for c in first_non_empty if str(c).strip()]) or 'Kosong'})"
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        created_count = 0
+        updated_count = 0
+        deleted_count = 0
+        skipped_count = 0
+        errors = []
+        synced_keys = set()
+
+        email_regex = re.compile(r'^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$')
+
+        try:
+            with transaction.atomic():
+                for offset, row in enumerate(rows[header_row_idx + 1:], start=header_row_idx + 2):
+                    if not row or ship_to_idx >= len(row):
+                        continue
+
+                    ship_to_raw = str(row[ship_to_idx]).strip()
+                    if re.match(r'^\d+\.0$', ship_to_raw):
+                        ship_to_raw = ship_to_raw[:-2]
+                    if ship_to_raw.lower() in ('none', 'null', 'nan', '-'):
+                        ship_to_raw = ''
+
+                    ship_to_val = ship_to_raw if ship_to_raw else None
+
+                    raw_email_parts = []
+                    for e_idx in email_indices:
+                        if e_idx < len(row) and row[e_idx] is not None:
+                            cell_val = str(row[e_idx]).strip()
+                            if cell_val and cell_val.lower() not in ('none', 'null', 'nan', '-'):
+                                raw_email_parts.append(cell_val)
+
+                    if not raw_email_parts:
+                        continue
+
+                    combined_emails = ','.join(raw_email_parts)
+                    email_list = re.split(r'[,;\n\r]+', combined_emails)
+
+                    for raw_item in email_list:
+                        clean_email = raw_item.strip().lower()
+                        if not clean_email or clean_email in ('-', 'n/a', 'none', 'null'):
+                            continue
+
+                        if not email_regex.match(clean_email):
+                            errors.append(f"Baris {offset}: Email '{clean_email}' (Ship To: {ship_to_val or 'ALL'}) format tidak valid.")
+                            skipped_count += 1
+                            continue
+
+                        synced_keys.add((ship_to_val, clean_email))
+
+                        config, created = CCEmailConfig.objects.get_or_create(
+                            email=clean_email,
+                            subject=subject_val,
+                            ship_to=ship_to_val,
+                            defaults={
+                                'is_active': True,
+                                'created_by': request.user if request.user.is_authenticated else None
+                            }
+                        )
+                        if created:
+                            created_count += 1
+                        else:
+                            if not config.is_active:
+                                config.is_active = True
+                                config.save(update_fields=['is_active'])
+                            updated_count += 1
+
+                if sync_mode == 'mirror' and synced_keys:
+                    existing_configs = CCEmailConfig.objects.filter(subject=subject_val)
+                    ids_to_delete = [
+                        cfg.id for cfg in existing_configs
+                        if (cfg.ship_to, cfg.email.strip().lower()) not in synced_keys
+                    ]
+                    if ids_to_delete:
+                        deleted_count = len(ids_to_delete)
+                        CCEmailConfig.objects.filter(id__in=ids_to_delete).delete()
+
+            return Response({
+                'success': True,
+                'message': (
+                    f"Sinkronisasi tab '{sheet_name}' selesai. "
+                    f"{created_count} ditambahkan, {updated_count} diperbarui"
+                    + (f", {deleted_count} dihapus (mirror sync)." if sync_mode == 'mirror' else ".")
+                ),
+                'sheet_name': sheet_name,
+                'sync_mode': sync_mode,
+                'created_count': created_count,
+                'updated_count': updated_count,
+                'deleted_count': deleted_count,
+                'skipped_count': skipped_count,
+                'errors': errors
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            logger.exception("Error syncing CC email from Google Sheet")
+            return Response(
+                {'detail': f'Terjadi kesalahan saat sinkronisasi Google Sheet: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 # ─────────────────────────────────────────────
@@ -1225,12 +1750,76 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
     """
     serializer_class = PRNonTradeSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = PRNonTradePagination
 
-    def get_queryset(self):
+    def get_base_queryset(self):
         user = self.request.user
         if user.is_staff or user.is_superuser:
             return PRNonTrade.objects.all().select_related('approval_request').prefetch_related('items')
         return PRNonTrade.objects.filter(requestor=user).select_related('approval_request').prefetch_related('items')
+
+    def get_queryset(self):
+        qs = self.get_base_queryset()
+
+        status_param = self.request.query_params.get('status')
+        if status_param and status_param != 'ALL':
+            if status_param == 'IN_PROGRESS':
+                qs = qs.filter(
+                    Q(status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING']) |
+                    Q(approval_request__status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING'])
+                ).exclude(
+                    status__in=['DRAFT', 'CANCELLED', 'REVISE', 'REVISED', 'APPROVED', 'REJECTED']
+                ).exclude(
+                    approval_request__status__in=['REVISED', 'CANCELLED', 'APPROVED', 'REJECTED']
+                )
+            elif status_param in ('APPROVED', 'REJECTED'):
+                qs = qs.filter(
+                    Q(status=status_param) | Q(approval_request__status=status_param)
+                ).exclude(
+                    status__in=['DRAFT', 'CANCELLED']
+                )
+            else:
+                qs = qs.filter(
+                    Q(status=status_param) | Q(approval_request__status=status_param)
+                )
+
+        search_param = (self.request.query_params.get('search') or '').strip()
+        if search_param:
+            qs = qs.filter(
+                Q(transaction_id__icontains=search_param) |
+                Q(purpose__icontains=search_param) |
+                Q(requestor_name__icontains=search_param) |
+                Q(requester_department__icontains=search_param) |
+                Q(status__icontains=search_param) |
+                Q(approval_request__status__icontains=search_param)
+            )
+
+        return qs
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        if isinstance(response.data, dict):
+            base_qs = self.get_base_queryset()
+            response.data['total_all'] = base_qs.count()
+            response.data['draft_count'] = base_qs.filter(status='DRAFT').count()
+            response.data['submitted_count'] = base_qs.filter(
+                Q(status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING']) |
+                Q(approval_request__status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING'])
+            ).exclude(
+                status__in=['DRAFT', 'CANCELLED', 'REVISE', 'REVISED', 'APPROVED', 'REJECTED']
+            ).exclude(
+                approval_request__status__in=['REVISED', 'CANCELLED', 'APPROVED', 'REJECTED']
+            ).count()
+            response.data['approved_count'] = base_qs.filter(
+                Q(status='APPROVED') | Q(approval_request__status='APPROVED')
+            ).exclude(status__in=['DRAFT', 'CANCELLED']).count()
+            response.data['rejected_count'] = base_qs.filter(
+                Q(status='REJECTED') | Q(approval_request__status='REJECTED')
+            ).exclude(status__in=['DRAFT', 'CANCELLED']).count()
+            response.data['revised_count'] = base_qs.filter(
+                Q(status='REVISED') | Q(approval_request__status='REVISED')
+            ).exclude(status__in=['DRAFT', 'CANCELLED']).count()
+        return response
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -1267,9 +1856,6 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
         else:
             pr = PRNonTrade(requestor=user)
 
-        if not pr.transaction_id:
-            pr.transaction_id = PRNonTrade.generate_transaction_id(code_name=code_name)
-
         pr.requestor_name = user.get_full_name() or user.username
         pr.requester_department = request.data.get('requester_department') or dept
         pr.requester_company = request.data.get('requester_company') or comp
@@ -1277,7 +1863,7 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
         pr.goods_service_type = request.data.get('goods_service_type', 'not_lumpsum')
         pr.purchase_type = request.data.get('purchase_type', 'non_asset')
         pr.car_tbr_no = request.data.get('car_tbr_no', '')
-        pr.asset_type = request.data.get('asset_type', 'non_wbs')
+        pr.asset_type = request.data.get('asset_type', '') if pr.purchase_type == 'asset' else ''
         pr.asset_no = request.data.get('asset_no', '')
         pr.wbs_no = request.data.get('wbs_no', '')
         pr.equipment_name = request.data.get('equipment_name', '')
@@ -1302,7 +1888,7 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
 
         return Response({
             'success': True,
-            'message': f'Draft saved successfully with Transaction ID: {pr.transaction_id}',
+            'message': 'Draft saved successfully.',
             'data': PRNonTradeSerializer(pr).data
         }, status=status.HTTP_200_OK if pr_id else status.HTTP_201_CREATED)
 
@@ -1338,7 +1924,7 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
         pr.goods_service_type = request.data.get('goods_service_type', 'not_lumpsum')
         pr.purchase_type = request.data.get('purchase_type', 'non_asset')
         pr.car_tbr_no = request.data.get('car_tbr_no', '')
-        pr.asset_type = request.data.get('asset_type', 'non_wbs')
+        pr.asset_type = request.data.get('asset_type', '') if pr.purchase_type == 'asset' else ''
         pr.asset_no = request.data.get('asset_no', '')
         pr.wbs_no = request.data.get('wbs_no', '')
         pr.equipment_name = request.data.get('equipment_name', '')
@@ -1463,7 +2049,7 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
                 request=approval_request,
                 actor=user,
                 action=AuditLog.Action.SUBMITTED,
-                details=f"PR Form telah direvisi dan disubmit ulang oleh pemohon ({user.get_full_name() or user.username}).",
+                details=f"PR Form has been revised and resubmitted by the requester ({user.get_full_name() or user.username}).",
                 ip_address=_get_client_ip(request),
                 payload_snapshot=approval_request.payload,
             )
@@ -1498,14 +2084,16 @@ class MasterAssetViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = MasterAsset.objects.all()
     serializer_class = MasterAssetSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filter_backends = [DjangoFilterBackend, SearchFilter]
-    search_fields = ['code', 'name', 'category', 'description']
+    search_fields = ['code', 'category', 'description']
 
 
 class MasterWBSViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = MasterWBS.objects.all()
     serializer_class = MasterWBSSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ['code', 'description']
 
@@ -1514,14 +2102,16 @@ class MasterEquipmentViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = MasterEquipment.objects.all()
     serializer_class = MasterEquipmentSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filter_backends = [DjangoFilterBackend, SearchFilter]
-    search_fields = ['code', 'plant', 'company_id']
+    search_fields = ['code', 'description', 'plant']
 
 
 class MasterGoodsViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = MasterGoods.objects.all()
     serializer_class = MasterGoodsSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ['code', 'description', 'unit']
 
@@ -1530,6 +2120,7 @@ class MasterCarNumberViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = MasterCarNumber.objects.all()
     serializer_class = MasterCarNumberSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ['code', 'description']
     filterset_fields = ['company_id']

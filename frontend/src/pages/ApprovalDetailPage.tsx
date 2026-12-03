@@ -1,8 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Clock, History, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
-import api from '@/services/api';
+import { ArrowLeft, Clock, History, RotateCcw, Lock, ShieldCheck, ArrowRightLeft } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import api, { getCookie } from '@/services/api';
+import { useToast } from '@/context/ToastContext';
 import { Button } from '@/components/atoms/Button';
 import { Badge } from '@/components/atoms/Badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/atoms/Card';
@@ -14,7 +15,7 @@ import { FeedbackList } from '@/components/molecules/FeedbackList';
 import { FeedbackForm } from '@/components/molecules/FeedbackForm';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate } from '@/lib/utils';
-import { MessageSquare, ListTodo, Eye, Plus, AlertCircle, User } from 'lucide-react';
+import { MessageSquare, ListTodo, Eye, Plus, AlertCircle } from 'lucide-react';
 import { AddWatcherModal } from '@/components/molecules/AddWatcherModal';
 import { ConfirmationModal } from '@/components/molecules/ConfirmationModal';
 import { WatcherAvatarGroup } from '@/components/molecules/WatcherAvatarGroup';
@@ -54,6 +55,8 @@ const extractAttachmentsFromDetail = (detail: any): AttachmentItem[] => {
                     data: fileData || undefined,
                     url: fileUrl || undefined,
                     source: sourceLabel,
+                    value: rawItem.value,
+                    remark: rawItem.remark,
                 });
             }
             return;
@@ -132,6 +135,8 @@ const extractAvailableQuotations = (detail: any): any[] => {
                     data: item.data,
                     url: item.url,
                     source: sourceLabel || 'Purchasing',
+                    value: item.value,
+                    remark: item.remark,
                     raw: item,
                 });
             }
@@ -201,16 +206,114 @@ export const ApprovalDetailPage = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { user } = useAuth();
+    const { addToast } = useToast();
     const [isDelegateModalOpen, setIsDelegateModalOpen] = useState(false);
     const [isAddWatcherModalOpen, setIsAddWatcherModalOpen] = useState(false);
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [watcherToRemove, setWatcherToRemove] = useState<{ id: number, name: string } | null>(null);
     const [activeTab, setActiveTab] = useState<'timeline' | 'activity' | 'discussion'>('timeline');
+    const [lockInfo, setLockInfo] = useState<{
+        acquired: boolean;
+        is_locked: boolean;
+        is_locked_by_other: boolean;
+        locked_by: number | null;
+        locked_by_name: string | null;
+        locked_by_email: string | null;
+        locked_at: string | null;
+        lock_expires_at: string | null;
+    } | null>(null);
     const { data: request, isLoading, isError } = useQuery({
         queryKey: ['workflow-detail', id],
         queryFn: () => api.get(`/workflow/${id}`),
         retry: false,
     });
+
+    const detail = request as any;
+    const activeStep = detail?.steps?.find((s: any) => s.step_order === detail.current_step);
+
+    const isRequestor = Boolean(
+        user && detail && (
+            (detail.requester && user.id && Number(detail.requester) === Number(user.id)) ||
+            (detail.requester_email && user.email && detail.requester_email.toLowerCase() === user.email.toLowerCase())
+        )
+    );
+
+    const isApprover = (() => {
+        if (!activeStep || !detail) return false;
+
+        if (detail.status !== 'IN_PROGRESS' && detail.status !== 'WAITING') return false;
+        if (activeStep.status !== 'WAITING') return false;
+
+        if (user?.is_superuser) return true;
+
+        // Use email for matching since user.id is from SSO and activeStep.assigned_to is from local DB
+        if (activeStep.assigned_to_email) {
+            return activeStep.assigned_to_email.toLowerCase() === (user?.email || '').toLowerCase();
+        }
+        if (activeStep.approver_type === 'USER' && activeStep.user_required_email === user?.email) return true;
+        if (activeStep.approver_type === 'ROLE' && activeStep.role_required == user?.role) return true;
+        if (activeStep.approver_type === 'REQUESTOR' && (detail?.requester_email === user?.email || activeStep.assigned_to_email === user?.email || detail?.requester === user?.id)) return true;
+        if (activeStep.approver_type === 'TARGET_DEPT_ROLE') {
+            const stepDept = (activeStep.target_department_name || '').trim().toLowerCase();
+            const userDept = (user?.department || '').trim().toLowerCase();
+            if (stepDept && userDept && (stepDept === userDept || stepDept.includes(userDept) || userDept.includes(stepDept))) return true;
+        }
+
+        return false;
+    })();
+
+    useEffect(() => {
+        setLockInfo(null);
+    }, [id, detail?.current_step]);
+
+    useEffect(() => {
+        if (!id || detail?.status !== 'IN_PROGRESS' || !activeStep || activeStep.status !== 'WAITING' || !isApprover) {
+            return;
+        }
+
+        let isMounted = true;
+
+        const syncLock = async () => {
+            try {
+                const res: any = await api.post(`/workflow/${id}/lock`, { action: 'lock' });
+                if (isMounted && res?.data) {
+                    setLockInfo((prev) => {
+                        if (prev?.is_locked_by_other && !res.data.is_locked_by_other) {
+                            queryClient.invalidateQueries({ queryKey: ['workflow-detail', id] });
+                        }
+                        return res.data;
+                    });
+                }
+            } catch {
+                // Ignore transient errors during heartbeat
+            }
+        };
+
+        syncLock();
+        const intervalId = window.setInterval(syncLock, 20000);
+
+        const releaseLock = () => {
+            const token = getCookie('sso_token');
+            fetch(`/api/v1/workflow/${id}/lock`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({ action: 'unlock' }),
+                keepalive: true,
+            }).catch(() => { });
+        };
+
+        window.addEventListener('beforeunload', releaseLock);
+
+        return () => {
+            isMounted = false;
+            window.clearInterval(intervalId);
+            window.removeEventListener('beforeunload', releaseLock);
+            releaseLock();
+        };
+    }, [id, detail?.status, detail?.current_step, activeStep?.id, activeStep?.status, isApprover, queryClient]);
 
     const actionMutation = useMutation({
         mutationFn: ({ action, comments, dlvdate, step_data }: { action: string, comments: string, dlvdate?: string, step_data?: Record<string, any> }) =>
@@ -230,6 +333,10 @@ export const ApprovalDetailPage = () => {
             queryClient.invalidateQueries({ queryKey: ['inbox'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
             setIsDelegateModalOpen(false);
+            addToast('Approval step redirected successfully', 'success');
+        },
+        onError: (err: any) => {
+            addToast(typeof err === 'string' ? err : (err?.message || 'Failed to redirect approval step'), 'error');
         },
     });
 
@@ -307,36 +414,40 @@ export const ApprovalDetailPage = () => {
         );
     }
 
-    const detail = request as any;
     if (!detail) return null;
 
     const allAttachments = extractAttachmentsFromDetail(detail);
     const availableQuotations = extractAvailableQuotations(detail);
     const selectedQuotation = extractSelectedQuotation(detail);
 
-    const activeStep = detail?.steps?.find((s: any) => s.step_order === detail.current_step);
-
-    const isApprover = (() => {
-        if (!activeStep) return false;
-
-        if (detail.status !== 'IN_PROGRESS' && detail.status !== 'WAITING') return false;
-        if (activeStep.status !== 'WAITING') return false;
-
-        if (user?.is_superuser) return true;
-
-        // Use email for matching since user.id is from SSO and activeStep.assigned_to is from local DB
-        if (activeStep.assigned_to_email === user?.email) return true;
-        if (activeStep.approver_type === 'USER' && activeStep.user_required_email === user?.email) return true;
-        if (activeStep.approver_type === 'ROLE' && activeStep.role_required == user?.role) return true;
-        if (activeStep.approver_type === 'REQUESTOR' && (detail?.requester_email === user?.email || activeStep.assigned_to_email === user?.email || detail?.requester === user?.id)) return true;
-        if (activeStep.approver_type === 'TARGET_DEPT_ROLE') {
-            const stepDept = (activeStep.target_department_name || '').trim().toLowerCase();
-            const userDept = (user?.department || '').trim().toLowerCase();
-            if (stepDept && userDept && (stepDept === userDept || stepDept.includes(userDept) || userDept.includes(stepDept))) return true;
-        }
-
-        return false;
-    })();
+    const stepLockedByName = lockInfo
+        ? lockInfo.locked_by_name
+        : (activeStep?.locked_by_name || null);
+    const stepLockedByEmail = lockInfo
+        ? lockInfo.locked_by_email
+        : (activeStep?.locked_by_email || null);
+    const isLockedByOther = lockInfo
+        ? lockInfo.is_locked_by_other
+        : Boolean(
+            activeStep?.locked_by &&
+            activeStep?.locked_by_email &&
+            user?.email &&
+            activeStep.locked_by_email.toLowerCase() !== user.email.toLowerCase()
+        );
+    const isLockedByMe = lockInfo
+        ? Boolean(lockInfo.acquired && lockInfo.is_locked && !lockInfo.is_locked_by_other)
+        : Boolean(
+            activeStep?.locked_by &&
+            activeStep?.locked_by_email &&
+            user?.email &&
+            activeStep.locked_by_email.toLowerCase() === user.email.toLowerCase()
+        );
+    const isSharedTeamStep = Boolean(
+        activeStep &&
+        (activeStep.approver_type === 'TARGET_DEPT_ROLE' ||
+            activeStep.approver_type === 'PURCH_DEPT_HEAD' ||
+            activeStep.approver_type === 'ROLE')
+    );
 
     // Check watcher using email mapping
     const isWatcher = detail?.watchers?.some((w: any) => w.user_email === user?.email);
@@ -389,14 +500,14 @@ export const ApprovalDetailPage = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-6 flex-row">
-                    {(user?.is_superuser || activeStep.assigned_to_email === user?.email || (activeStep.approver_type === 'TARGET_DEPT_ROLE' && isApprover)) && detail.status === 'IN_PROGRESS' && (
+                    {user?.is_superuser && detail.status === 'IN_PROGRESS' && activeStep && activeStep.status === 'WAITING' && (
                         <Button
                             variant="outline"
                             className="bg-purple-50 text-purple-600 border-purple-200 hover:bg-purple-100 hover:text-purple-700 font-bold"
                             onClick={() => setIsDelegateModalOpen(true)}
                         >
-                            <User size={18} className="mr-2" />
-                            Delegate Task
+                            <ArrowRightLeft size={18} className="mr-2" />
+                            Redirect Approval
                         </Button>
                     )}
 
@@ -422,14 +533,28 @@ export const ApprovalDetailPage = () => {
                 </div>
             </div>
 
+            {detail?.status === 'IN_PROGRESS' && isLockedByOther && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900 shadow-sm flex items-start gap-3 animate-in fade-in">
+                    <Lock size={20} className="text-amber-600 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                        <p className="text-sm font-bold text-amber-900">
+                            Being opened by {stepLockedByName || stepLockedByEmail || 'User Lain'}
+                        </p>
+                        <p className="text-xs text-amber-800 leading-relaxed">
+                            This request submission is currently being opened by <strong>{stepLockedByName || stepLockedByEmail}</strong>. To prevent double approval, the action button is temporarily locked until this user finishes or closes this page.
+                        </p>
+                    </div>
+                </div>
+            )}
+
             {((detail?.status === 'IN_PROGRESS' && quotationStep && activeStep?.step_order === quotationStep.step_order) || detail?.status === 'REVISED') && lastRevisedLog && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-amber-900 shadow-sm flex items-start gap-3 animate-in fade-in">
                     <RotateCcw size={20} className="text-amber-600 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                         <p className="text-sm font-bold text-amber-900">
                             {detail?.status === 'REVISED'
-                                ? 'Perhatian: Pengajuan Memerlukan Revisi dari Pemohon (Requester)'
-                                : 'Perhatian: Pengajuan Memerlukan Revisi Quotation'}
+                                ? 'Attention: The request requires revision from the requester'
+                                : 'Attention: This request requires revision from the quotation team'}
                         </p>
                         <p className="text-xs text-amber-800 leading-relaxed">{lastRevisedLog.details}</p>
                     </div>
@@ -448,8 +573,9 @@ export const ApprovalDetailPage = () => {
                         <Card className="border-slate-100 bg-white shadow-sm overflow-hidden p-6">
                             <AttachmentList
                                 attachments={allAttachments}
-                                title="Lampiran"
+                                title="Attachment"
                                 selectedQuotation={selectedQuotation}
+                                hideActions={isRequestor}
                             />
                         </Card>
                     )}
@@ -541,6 +667,7 @@ export const ApprovalDetailPage = () => {
                                     <Timeline
                                         steps={detail.steps}
                                         currentStep={detail.current_step}
+                                        hideAttachmentActions={isRequestor}
                                     />
                                 </div>
                             ) : activeTab === 'activity' ? (
@@ -571,15 +698,44 @@ export const ApprovalDetailPage = () => {
                         </CardContent>
                     </Card>
 
+                    {detail?.status === 'IN_PROGRESS' && isLockedByOther && (
+                        <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-sm flex items-start gap-3 animate-in fade-in">
+                            <Lock size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                            <div className="space-y-1">
+                                <p className="text-sm font-bold text-amber-900">
+                                    Being opened by {stepLockedByName || stepLockedByEmail || 'User Lain'}
+                                </p>
+                                <p className="text-xs text-amber-800 leading-relaxed">
+                                    The action button cannot be used because this document is currently being opened/processed by <strong>{stepLockedByName || stepLockedByEmail}</strong>. The page will automatically reopen once that user has finished or refresh the page manually.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
+                    {detail?.status === 'IN_PROGRESS' && isApprover && isLockedByMe && isSharedTeamStep && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-emerald-900 shadow-sm flex items-start gap-3 animate-in fade-in">
+                            <ShieldCheck size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                            <div className="space-y-0.5">
+                                <p className="text-xs font-bold text-emerald-900">
+                                    Locked Temporarily for you
+                                </p>
+                                <p className="text-[11px] text-emerald-800 leading-relaxed">
+                                    Other team members will see that you have this submission open, which prevents duplicate approvals.
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
                     <ActionButtons
                         onApprove={async (comments, dlvdate, step_data) => { await actionMutation.mutateAsync({ action: 'approve', comments, dlvdate, step_data }); }}
                         onReject={async (comments) => { await actionMutation.mutateAsync({ action: 'reject', comments }); }}
                         onRevise={async (comments) => { await actionMutation.mutateAsync({ action: 'revise', comments }); }}
                         isLoading={actionMutation.isPending}
-                        canAction={isApprover === true}
-                        canRevise={canRevise}
+                        canAction={isApprover === true && !isLockedByOther}
+                        canRevise={canRevise && !isLockedByOther}
                         isBeforeQuotationStep={isBeforeQuotationStep}
                         isWatcher={isWatcher}
+                        isRequestor={isRequestor}
                         showDlvDateForm={showDlvDateForm}
                         requiredInputs={activeStep?.required_inputs || []}
                         approverType={activeStep?.approver_type}
@@ -588,6 +744,9 @@ export const ApprovalDetailPage = () => {
                         selectedQuotation={selectedQuotation}
                         initialPrNumber={activeStep?.step_data?.pr_number || detail?.payload?.pr_number || ''}
                         initialPoNumber={activeStep?.step_data?.po_number || detail?.payload?.po_number || ''}
+                        allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
+                        adhocUserId={activeStep?.adhoc_user}
+                        adhocUserName={activeStep?.adhoc_user_name}
                     />
 
                     {isWatcher && (
@@ -614,6 +773,14 @@ export const ApprovalDetailPage = () => {
                         await delegateMutation.mutateAsync({ new_assignee_id, comments });
                     }}
                     roleName={activeStep.role_name}
+                    stepName={activeStep.name}
+                    stepOrder={activeStep.step_order}
+                    currentApproverName={
+                        activeStep.assigned_to_name ||
+                        activeStep.user_required_name ||
+                        (activeStep.target_department_name ? `${activeStep.target_department_name} Team` : activeStep.role_name)
+                    }
+                    currentApproverEmail={activeStep.assigned_to_email || activeStep.user_required_email}
                     isLoading={delegateMutation.isPending}
                 />
             )}

@@ -50,10 +50,18 @@ export const PRNonTradeFormPage: React.FC = () => {
     const [goodsServiceType, setGoodsServiceType] = useState<'lumpsum' | 'not_lumpsum'>('not_lumpsum');
     const [purchaseType, setPurchaseType] = useState<'asset' | 'non_asset'>('non_asset');
     const [carTbrNo, setCarTbrNo] = useState('');
-    const [assetType, setAssetType] = useState<'non_wbs' | 'wbs'>('non_wbs');
+    const [carTbrDesc, setCarTbrDesc] = useState('');
+    const [carTbrLocked, setCarTbrLocked] = useState(false);
+    const [assetType, setAssetType] = useState<'non_wbs' | 'wbs' | ''>('');
     const [assetNo, setAssetNo] = useState('');
+    const [assetDesc, setAssetDesc] = useState('');
+    const [assetLocked, setAssetLocked] = useState(false);
     const [wbsNo, setWbsNo] = useState('');
+    const [wbsDesc, setWbsDesc] = useState('');
+    const [wbsLocked, setWbsLocked] = useState(false);
     const [equipmentName, setEquipmentName] = useState('');
+    const [equipmentDesc, setEquipmentDesc] = useState('');
+    const [equipmentLocked, setEquipmentLocked] = useState(false);
     const [submissionRemark, setSubmissionRemark] = useState('');
 
     // Items list
@@ -61,6 +69,7 @@ export const PRNonTradeFormPage: React.FC = () => {
 
     // Item editing state
     const [editingItemIndex, setEditingItemIndex] = useState<number | null>(null);
+    const [goodsLocked, setGoodsLocked] = useState(false);
     const [itemForm, setItemForm] = useState<PRNonTradeItem>({
         goods_code: '',
         goods_name: '',
@@ -70,7 +79,7 @@ export const PRNonTradeFormPage: React.FC = () => {
     });
 
     // Master Data Modal state
-    const [modalType, setModalType] = useState<'asset' | 'wbs' | 'equipment' | 'goods' | null>(null);
+    const [modalType, setModalType] = useState<'asset' | 'wbs' | 'equipment' | 'goods' | 'car_number' | null>(null);
 
     // Sync user info if user changes
     useEffect(() => {
@@ -97,12 +106,54 @@ export const PRNonTradeFormPage: React.FC = () => {
                 setGoodsServiceType(data.goods_service_type || 'not_lumpsum');
                 setPurchaseType(data.purchase_type || 'non_asset');
                 setCarTbrNo(data.car_tbr_no || '');
-                setAssetType(data.asset_type || 'non_wbs');
+                setAssetType(data.purchase_type === 'asset' ? (data.asset_type || '') : '');
                 setAssetNo(data.asset_no || '');
                 setWbsNo(data.wbs_no || '');
                 setEquipmentName(data.equipment_name || '');
                 setSubmissionRemark(data.submission_remark || '');
                 setItems(data.items || []);
+
+                // Auto-resolve descriptions for master data
+                if (data.car_tbr_no) {
+                    prNonTradeService.searchCarNumbers(data.car_tbr_no).then(res => {
+                        const list = Array.isArray(res) ? res : res.results || [];
+                        const match = list.find(i => String(i.code).trim() === String(data.car_tbr_no).trim());
+                        if (match) {
+                            setCarTbrDesc(match.description || match.name || '');
+                            setCarTbrLocked(true);
+                        }
+                    }).catch(() => { });
+                }
+                if (data.asset_no) {
+                    prNonTradeService.searchAssets(data.asset_no).then(res => {
+                        const list = Array.isArray(res) ? res : res.results || [];
+                        const match = list.find(i => String(i.code).trim() === String(data.asset_no).trim());
+                        if (match) {
+                            setAssetDesc(match.description || match.name || match.category || '');
+                            setAssetLocked(true);
+                        }
+                    }).catch(() => { });
+                }
+                if (data.wbs_no) {
+                    prNonTradeService.searchWBS(data.wbs_no).then(res => {
+                        const list = Array.isArray(res) ? res : res.results || [];
+                        const match = list.find(i => String(i.code).trim() === String(data.wbs_no).trim());
+                        if (match) {
+                            setWbsDesc(match.description || match.name || '');
+                            setWbsLocked(true);
+                        }
+                    }).catch(() => { });
+                }
+                if (data.equipment_name) {
+                    prNonTradeService.searchEquipments(data.equipment_name).then(res => {
+                        const list = Array.isArray(res) ? res : res.results || [];
+                        const match = list.find(i => String(i.code).trim() === String(data.equipment_name).trim() || (i.name && i.name.trim() === String(data.equipment_name).trim()));
+                        if (match) {
+                            setEquipmentDesc(match.description || (match.plant ? `Plant: ${match.plant}` : '') || '');
+                            setEquipmentLocked(true);
+                        }
+                    }).catch(() => { });
+                }
             } catch (err: any) {
                 toast.error('Gagal memuat data draft PR Non-Trade.');
             } finally {
@@ -129,11 +180,21 @@ export const PRNonTradeFormPage: React.FC = () => {
             toast.info('Item berhasil ditambahkan.');
         }
         setItemForm({ goods_code: '', goods_name: '', unit: 'PCS', quantity: 1, remark: '' });
+        setGoodsLocked(false);
     };
 
     const handleEditItem = (index: number) => {
+        const target = items[index];
         setEditingItemIndex(index);
-        setItemForm({ ...items[index] });
+        setItemForm({ ...target });
+        setGoodsLocked(false);
+        if (target.goods_code) {
+            prNonTradeService.searchGoods(target.goods_code).then(res => {
+                const list = Array.isArray(res) ? res : res.results || [];
+                const match = list.find(i => String(i.code).trim() === String(target.goods_code).trim());
+                if (match) setGoodsLocked(true);
+            }).catch(() => {});
+        }
     };
 
     const handleDeleteItem = (index: number) => {
@@ -142,6 +203,7 @@ export const PRNonTradeFormPage: React.FC = () => {
         if (editingItemIndex === index) {
             setEditingItemIndex(null);
             setItemForm({ goods_code: '', goods_name: '', unit: 'PCS', quantity: 1, remark: '' });
+            setGoodsLocked(false);
         }
         toast.info('Item dihapus.');
     };
@@ -149,6 +211,7 @@ export const PRNonTradeFormPage: React.FC = () => {
     const handleCancelItemEdit = () => {
         setEditingItemIndex(null);
         setItemForm({ goods_code: '', goods_name: '', unit: 'PCS', quantity: 1, remark: '' });
+        setGoodsLocked(false);
     };
 
     // Save as Draft handler
@@ -161,7 +224,7 @@ export const PRNonTradeFormPage: React.FC = () => {
                 goods_service_type: goodsServiceType,
                 purchase_type: purchaseType,
                 car_tbr_no: carTbrNo,
-                asset_type: purchaseType === 'asset' ? assetType : 'non_wbs',
+                asset_type: purchaseType === 'asset' ? assetType : '',
                 asset_no: purchaseType === 'asset' && assetType === 'non_wbs' ? assetNo : '',
                 wbs_no: purchaseType === 'asset' && assetType === 'wbs' ? wbsNo : '',
                 equipment_name: purchaseType === 'asset' ? equipmentName : equipmentName,
@@ -206,7 +269,7 @@ export const PRNonTradeFormPage: React.FC = () => {
                 goods_service_type: goodsServiceType,
                 purchase_type: purchaseType,
                 car_tbr_no: carTbrNo,
-                asset_type: purchaseType === 'asset' ? assetType : 'non_wbs',
+                asset_type: purchaseType === 'asset' ? assetType : '',
                 asset_no: purchaseType === 'asset' && assetType === 'non_wbs' ? assetNo : '',
                 wbs_no: purchaseType === 'asset' && assetType === 'wbs' ? wbsNo : '',
                 equipment_name: purchaseType === 'asset' ? equipmentName : equipmentName,
@@ -232,21 +295,33 @@ export const PRNonTradeFormPage: React.FC = () => {
     const handleSelectMasterItem = (item: MasterItem) => {
         if (modalType === 'asset') {
             setAssetNo(item.code);
-            toast.info(`Asset dipilih: ${item.code} - ${item.name}`);
+            setAssetDesc(item.description || item.name || item.category || '');
+            setAssetLocked(true);
+            toast.info(`Asset dipilih: ${item.code} - ${item.description || item.name || item.category || ''}`);
         } else if (modalType === 'wbs') {
             setWbsNo(item.code);
-            toast.info(`WBS dipilih: ${item.code} - ${item.description}`);
+            setWbsDesc(item.description || item.name || '');
+            setWbsLocked(true);
+            toast.info(`WBS dipilih: ${item.code} - ${item.description || item.name || ''}`);
         } else if (modalType === 'equipment') {
             setEquipmentName(item.name || item.code);
+            setEquipmentDesc(item.description || (item.plant ? `Plant: ${item.plant}` : '') || (item.code !== item.name ? item.code : '') || '');
+            setEquipmentLocked(true);
             toast.info(`Equipment dipilih: ${item.name || item.code}`);
         } else if (modalType === 'goods') {
             setItemForm((prev) => ({
                 ...prev,
                 goods_code: item.code,
-                goods_name: item.name || '',
+                goods_name: item.name || item.description || '',
                 unit: item.unit || 'PCS'
             }));
-            toast.info(`Goods dipilih: ${item.code} - ${item.name}`);
+            setGoodsLocked(true);
+            toast.info(`Goods dipilih: ${item.code} - ${item.name || item.description || ''}`);
+        } else if (modalType === 'car_number') {
+            setCarTbrNo(item.code);
+            setCarTbrDesc(item.description || item.name || '');
+            setCarTbrLocked(true);
+            toast.info(`CAR / TBR dipilih: ${item.code}${item.description ? ` - ${item.description}` : ''}`);
         }
     };
 
@@ -255,6 +330,7 @@ export const PRNonTradeFormPage: React.FC = () => {
         if (modalType === 'wbs') return prNonTradeService.searchWBS;
         if (modalType === 'equipment') return prNonTradeService.searchEquipments;
         if (modalType === 'goods') return prNonTradeService.searchGoods;
+        if (modalType === 'car_number') return prNonTradeService.searchCarNumbers;
         return async () => [];
     };
 
@@ -263,6 +339,7 @@ export const PRNonTradeFormPage: React.FC = () => {
         if (modalType === 'wbs') return 'Pencarian Master WBS';
         if (modalType === 'equipment') return 'Pencarian Master Equipment';
         if (modalType === 'goods') return 'Pencarian Master Goods / Barang';
+        if (modalType === 'car_number') return 'Pencarian Master CAR / TBR No';
         return '';
     };
 
@@ -396,7 +473,7 @@ export const PRNonTradeFormPage: React.FC = () => {
                                 </label>
                                 <input
                                     type="text"
-                                    value={transactionId || '(Otomatis saat disimpan)'}
+                                    value={transactionId || '(Otomatis saat disubmit)'}
                                     readOnly
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-700 shadow-xs cursor-default select-all"
                                 />
@@ -496,14 +573,50 @@ export const PRNonTradeFormPage: React.FC = () => {
                                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                                     CAR / TBR No <span className="text-red-500">*</span>
                                 </label>
-                                <input
-                                    type="text"
-                                    required
-                                    placeholder="Masukkan CAR/TBR No..."
-                                    value={carTbrNo}
-                                    onChange={(e) => setCarTbrNo(e.target.value)}
-                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
-                                />
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        required
+                                        readOnly={carTbrLocked}
+                                        placeholder="Cari / masukkan CAR/TBR No..."
+                                        value={carTbrNo}
+                                        onChange={(e) => {
+                                            setCarTbrNo(e.target.value);
+                                            setCarTbrDesc('');
+                                        }}
+                                        title={carTbrLocked ? 'Dipilih dari Master Data. Klik Clear (X) untuk edit atau input manual.' : undefined}
+                                        className={`w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm ${carTbrLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
+                                    />
+                                    {carTbrLocked && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setCarTbrNo('');
+                                                setCarTbrDesc('');
+                                                setCarTbrLocked(false);
+                                            }}
+                                            className="px-3 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+                                            title="Clear pilihan untuk edit / input manual"
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setModalType('car_number')}
+                                        className="px-3.5 py-2.5 bg-blue-600 text-white hover:bg-blue-700 border border-transparent rounded-xl transition-colors cursor-pointer shrink-0 font-medium text-xs flex items-center gap-1.5 shadow-xs"
+                                        title="Cari Master CAR / TBR No"
+                                    >
+                                        <Search size={16} />
+                                        <span>Cari</span>
+                                    </button>
+                                </div>
+                                {carTbrDesc && (
+                                    <div className="mt-1.5 flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg text-slate-700 animate-fade-in">
+                                        <span className="text-slate-400 font-medium shrink-0">Description:</span>
+                                        <span className="font-semibold text-slate-800 truncate" title={carTbrDesc}>{carTbrDesc}</span>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Radio Selection Group Row */}
@@ -551,7 +664,10 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                 name="purchaseType"
                                                 value="non_asset"
                                                 checked={purchaseType === 'non_asset'}
-                                                onChange={() => setPurchaseType('non_asset')}
+                                                onChange={() => {
+                                                    setPurchaseType('non_asset');
+                                                    setAssetType('');
+                                                }}
                                                 className="w-4 h-4 text-blue-600 focus:ring-blue-600 border-slate-300"
                                             />
                                             <div>
@@ -565,7 +681,10 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                 required
                                                 value="asset"
                                                 checked={purchaseType === 'asset'}
-                                                onChange={() => setPurchaseType('asset')}
+                                                onChange={() => {
+                                                    setPurchaseType('asset');
+                                                    if (!assetType) setAssetType('non_wbs');
+                                                }}
                                                 className="w-4 h-4 text-blue-600 focus:ring-blue-600 border-slate-300"
                                             />
                                             <div>
@@ -640,11 +759,30 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                     <input
                                                         type="text"
                                                         required
+                                                        readOnly={assetLocked}
                                                         placeholder="Cari / masukkan Asset No..."
                                                         value={assetNo}
-                                                        onChange={(e) => setAssetNo(e.target.value)}
-                                                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+                                                        onChange={(e) => {
+                                                            setAssetNo(e.target.value);
+                                                            setAssetDesc('');
+                                                        }}
+                                                        title={assetLocked ? 'Dipilih dari Master Data. Klik Clear (X) untuk edit atau input manual.' : undefined}
+                                                        className={`w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm ${assetLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
                                                     />
+                                                    {assetLocked && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setAssetNo('');
+                                                                setAssetDesc('');
+                                                                setAssetLocked(false);
+                                                            }}
+                                                            className="px-3 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+                                                            title="Clear pilihan untuk edit / input manual"
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() => setModalType('asset')}
@@ -655,6 +793,12 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                         <span>Cari</span>
                                                     </button>
                                                 </div>
+                                                {assetDesc && (
+                                                    <div className="mt-1.5 flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg text-slate-700 animate-fade-in">
+                                                        <span className="text-slate-400 font-medium shrink-0">Description:</span>
+                                                        <span className="font-semibold text-slate-800 truncate" title={assetDesc}>{assetDesc}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
@@ -668,11 +812,30 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                     <input
                                                         type="text"
                                                         required
+                                                        readOnly={wbsLocked}
                                                         placeholder="Cari / masukkan WBS No..."
                                                         value={wbsNo}
-                                                        onChange={(e) => setWbsNo(e.target.value)}
-                                                        className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm font-mono"
+                                                        onChange={(e) => {
+                                                            setWbsNo(e.target.value);
+                                                            setWbsDesc('');
+                                                        }}
+                                                        title={wbsLocked ? 'Dipilih dari Master Data. Klik Clear (X) untuk edit atau input manual.' : undefined}
+                                                        className={`w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm font-mono ${wbsLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
                                                     />
+                                                    {wbsLocked && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setWbsNo('');
+                                                                setWbsDesc('');
+                                                                setWbsLocked(false);
+                                                            }}
+                                                            className="px-3 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+                                                            title="Clear pilihan untuk edit / input manual"
+                                                        >
+                                                            <X size={16} />
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() => setModalType('wbs')}
@@ -683,6 +846,12 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                         <span>Cari</span>
                                                     </button>
                                                 </div>
+                                                {wbsDesc && (
+                                                    <div className="mt-1.5 flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg text-slate-700 animate-fade-in">
+                                                        <span className="text-slate-400 font-medium shrink-0">Description:</span>
+                                                        <span className="font-semibold text-slate-800 truncate" title={wbsDesc}>{wbsDesc}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
 
@@ -696,10 +865,29 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                     type="text"
                                                     placeholder="Cari / nama peralatan aset..."
                                                     required
+                                                    readOnly={equipmentLocked}
                                                     value={equipmentName}
-                                                    onChange={(e) => setEquipmentName(e.target.value)}
-                                                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+                                                    onChange={(e) => {
+                                                        setEquipmentName(e.target.value);
+                                                        setEquipmentDesc('');
+                                                    }}
+                                                    title={equipmentLocked ? 'Dipilih dari Master Data. Klik Clear (X) untuk edit atau input manual.' : undefined}
+                                                    className={`w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm ${equipmentLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
                                                 />
+                                                {equipmentLocked && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setEquipmentName('');
+                                                            setEquipmentDesc('');
+                                                            setEquipmentLocked(false);
+                                                        }}
+                                                        className="px-3 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+                                                        title="Clear pilihan untuk edit / input manual"
+                                                    >
+                                                        <X size={16} />
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     onClick={() => setModalType('equipment')}
@@ -709,6 +897,12 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                     <Search size={16} />
                                                 </button>
                                             </div>
+                                            {equipmentDesc && (
+                                                <div className="mt-1.5 flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg text-slate-700 animate-fade-in">
+                                                    <span className="text-slate-400 font-medium shrink-0">Description:</span>
+                                                    <span className="font-semibold text-slate-800 truncate" title={equipmentDesc}>{equipmentDesc}</span>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -726,10 +920,29 @@ export const PRNonTradeFormPage: React.FC = () => {
                                             <input
                                                 type="text"
                                                 placeholder="Nama peralatan operasional (opsional)..."
+                                                readOnly={equipmentLocked}
                                                 value={equipmentName}
-                                                onChange={(e) => setEquipmentName(e.target.value)}
-                                                className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+                                                onChange={(e) => {
+                                                    setEquipmentName(e.target.value);
+                                                    setEquipmentDesc('');
+                                                }}
+                                                title={equipmentLocked ? 'Dipilih dari Master Data. Klik Clear (X) untuk edit atau input manual.' : undefined}
+                                                className={`w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm ${equipmentLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
                                             />
+                                            {equipmentLocked && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEquipmentName('');
+                                                        setEquipmentDesc('');
+                                                        setEquipmentLocked(false);
+                                                    }}
+                                                    className="px-3 py-2.5 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+                                                    title="Clear pilihan untuk edit / input manual"
+                                                >
+                                                    <X size={16} />
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => setModalType('equipment')}
@@ -739,6 +952,12 @@ export const PRNonTradeFormPage: React.FC = () => {
                                                 <Search size={16} />
                                             </button>
                                         </div>
+                                        {equipmentDesc && (
+                                            <div className="mt-1.5 flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1 rounded-lg text-slate-700 animate-fade-in">
+                                                <span className="text-slate-400 font-medium shrink-0">Description:</span>
+                                                <span className="font-semibold text-slate-800 truncate" title={equipmentDesc}>{equipmentDesc}</span>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -775,11 +994,26 @@ export const PRNonTradeFormPage: React.FC = () => {
                                         <div className="flex gap-1.5">
                                             <input
                                                 type="text"
+                                                readOnly={goodsLocked}
                                                 placeholder="Kode barang..."
                                                 value={itemForm.goods_code}
                                                 onChange={(e) => setItemForm({ ...itemForm, goods_code: e.target.value })}
-                                                className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+                                                title={goodsLocked ? 'Dipilih dari Master Data. Klik Clear (X) untuk edit atau input manual.' : undefined}
+                                                className={`w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm ${goodsLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
                                             />
+                                            {goodsLocked && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setItemForm((prev) => ({ ...prev, goods_code: '', goods_name: '', unit: 'PCS' }));
+                                                        setGoodsLocked(false);
+                                                    }}
+                                                    className="px-2.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 rounded-xl transition-colors cursor-pointer shrink-0 flex items-center justify-center"
+                                                    title="Clear pilihan untuk edit / input manual"
+                                                >
+                                                    <X size={16} />
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 onClick={() => setModalType('goods')}
@@ -798,10 +1032,12 @@ export const PRNonTradeFormPage: React.FC = () => {
                                         </label>
                                         <input
                                             type="text"
+                                            readOnly={goodsLocked}
                                             placeholder="Nama barang / deskripsi..."
                                             value={itemForm.goods_name}
                                             onChange={(e) => setItemForm({ ...itemForm, goods_name: e.target.value })}
-                                            className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm"
+                                            title={goodsLocked ? 'Dipilih dari Master Data. Klik Clear (X) pada Goods Code untuk edit.' : undefined}
+                                            className={`w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm ${goodsLocked ? 'bg-slate-100 text-slate-700 cursor-not-allowed' : 'bg-white'}`}
                                         />
                                     </div>
 
