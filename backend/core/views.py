@@ -16,6 +16,7 @@ from rest_framework.filters import SearchFilter
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 import logging
+from core.gsheet_sync_service import GSheetSyncError, sync_cc_emails_from_gsheet
 
 
 class StandardResultsSetPagination(PageNumberPagination):
@@ -1193,6 +1194,24 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
                 {'detail': f'Terjadi kesalahan saat memproses file CSV: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+    @action(detail=False, methods=['post'], url_path='sync-gsheet')
+    def sync_gsheet(self, request):
+        """
+        Synchronize CC email configurations directly from a Google Sheet tab.
+        """
+
+        try:
+            result = sync_cc_emails_from_gsheet(
+                sheet_url=request.data.get('sheet_url'),
+                sheet_name=request.data.get('sheet_name'),
+                subject=request.data.get('subject'),
+                sync_mode=request.data.get('sync_mode'),
+                created_by=request.user if request.user.is_authenticated else None,
+            )
+            return Response(result, status=status.HTTP_200_OK)
+        except GSheetSyncError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
 
 
 # ─────────────────────────────────────────────
