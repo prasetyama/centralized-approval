@@ -939,11 +939,14 @@ class WorkflowEngine:
             )
 
         # Validate required_inputs if defined for this step
+        next_step_mode = (step_data or {}).get('next_step_mode')
         if current_step.required_inputs:
             step_data = step_data or {}
             missing_fields = []
             for field in current_step.required_inputs:
                 field_key = field.get('key') if isinstance(field, dict) else field
+                if field_key == 'quotation' and next_step_mode == 'PURCHASING_APPROVAL':
+                    continue
                 if not step_data.get(field_key):
                     field_label = field.get('label', field_key) if isinstance(field, dict) else field_key
                     missing_fields.append(str(field_label))
@@ -1031,6 +1034,51 @@ class WorkflowEngine:
                 ip_address=ip_address,
                 payload_snapshot=approval_request.payload,
             )
+
+        # Handle next_step_mode routing (e.g. Purchasing Approval skips Quotation Approval 1 & 2)
+        if next_step_mode == 'PURCHASING_APPROVAL':
+            purch_head_step = ApprovalStep.objects.filter(
+                request=approval_request,
+                step_order__gt=current_step.step_order,
+                approver_type=WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD,
+            ).order_by('step_order').first()
+
+            if purch_head_step:
+                steps_to_skip = ApprovalStep.objects.filter(
+                    request=approval_request,
+                    step_order__gt=current_step.step_order,
+                    step_order__lt=purch_head_step.step_order,
+                ).exclude(status=ApprovalStep.StepStatus.SKIPPED)
+            else:
+                candidate_steps = ApprovalStep.objects.filter(
+                    request=approval_request,
+                    step_order__gt=current_step.step_order,
+                ).exclude(status=ApprovalStep.StepStatus.SKIPPED)
+                skip_ids = []
+                for cand in candidate_steps:
+                    req_keys = {
+                        (i.get('key') if isinstance(i, dict) else i)
+                        for i in (cand.required_inputs or [])
+                    }
+                    if (
+                        cand.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD
+                        or bool(req_keys & {'approval_quotation', 'selected_quotation', 'quotation_selection'})
+                    ):
+                        skip_ids.append(cand.id)
+                steps_to_skip = ApprovalStep.objects.filter(id__in=skip_ids)
+
+            skipped_names = list(steps_to_skip.values_list('name', flat=True))
+            if skipped_names:
+                steps_to_skip.update(status=ApprovalStep.StepStatus.SKIPPED)
+                AuditLog.objects.create(
+                    request=approval_request,
+                    step=acted_step,
+                    actor=approver,
+                    action=AuditLog.Action.APPROVED,
+                    details=f"Next step set to Purchasing Approval; skipped: {', '.join(skipped_names)}.",
+                    ip_address=ip_address,
+                    payload_snapshot=approval_request.payload,
+                )
 
         # Activate the next step using the new helper
         WorkflowEngine._activate_next_step(approval_request)
