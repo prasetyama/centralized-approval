@@ -745,6 +745,7 @@ export const ApprovalDetailPage = () => {
                         selectedQuotation={selectedQuotation}
                         initialPrNumber={activeStep?.step_data?.pr_number || detail?.payload?.pr_number || ''}
                         initialPoNumber={activeStep?.step_data?.po_number || detail?.payload?.po_number || ''}
+                        initialQuotations={Array.isArray(activeStep?.step_data?.quotation) ? activeStep.step_data.quotation : (Array.isArray(detail?.payload?.quotation) ? detail.payload.quotation : [])}
                         allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
                         adhocUserId={activeStep?.adhoc_user}
                         adhocUserName={activeStep?.adhoc_user_name}

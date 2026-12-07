@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw, UserPlus, Loader2, ExternalLink } from 'lucide-react';
 import api from '@/services/api';
 import { Button } from '@/components/atoms/Button';
@@ -17,7 +17,23 @@ interface QuotationFile {
     data?: string;
     value?: string;
     remark?: string;
+    isExisting?: boolean;
 }
+
+const mapInitialQuotations = (list?: any[]): QuotationFile[] => {
+    if (!Array.isArray(list)) return [];
+    return list.map((f) => ({
+        name: f.name || f.filename || 'Quotation',
+        size: Number(f.size) || 0,
+        type: f.type || f.content_type || '',
+        url: f.url || f.file_path || '',
+        drive_file_id: f.drive_file_id,
+        data: f.data || f.base64,
+        value: f.value != null ? String(f.value) : '',
+        remark: f.remark || '',
+        isExisting: true,
+    }));
+};
 
 interface ActionButtonsProps {
     requestId?: number;
@@ -37,6 +53,7 @@ interface ActionButtonsProps {
     selectedQuotation?: any;
     initialPrNumber?: string;
     initialPoNumber?: string;
+    initialQuotations?: any[];
     allowAdhoc?: boolean;
     adhocUserId?: number | null;
     adhocUserName?: string | null;
@@ -102,6 +119,7 @@ export const ActionButtons = ({
     selectedQuotation,
     initialPrNumber = '',
     initialPoNumber = '',
+    initialQuotations = [],
     allowAdhoc = false,
     adhocUserId = null,
     adhocUserName = null,
@@ -113,8 +131,14 @@ export const ActionButtons = ({
     const [dlvdate, setDlvdate] = useState('');
     const [poNumber, setPoNumber] = useState(initialPoNumber);
     const [prNumber, setPrNumber] = useState(initialPrNumber);
-    const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>([]);
+    const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>(() => mapInitialQuotations(initialQuotations));
     const [uploadingQuotation, setUploadingQuotation] = useState(false);
+
+    useEffect(() => {
+        if (showModal === 'APPROVE') {
+            setQuotationFiles(mapInitialQuotations(initialQuotations));
+        }
+    }, [showModal]);
     const [selectedQuotId, setSelectedQuotId] = useState<string>('');
     const [useAdhoc, setUseAdhoc] = useState(false);
     const [adhocNotes, setAdhocNotes] = useState('');
@@ -211,7 +235,7 @@ export const ActionButtons = ({
     const handleRemoveFile = (indexToRemove: number) => {
         const target = quotationFiles[indexToRemove];
         setQuotationFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-        if (target?.drive_file_id) {
+        if (target?.drive_file_id && !target.isExisting) {
             api.delete('/upload-quotation/', { params: { file_id: target.drive_file_id } }).catch(() => { });
         }
     };
@@ -296,6 +320,7 @@ export const ActionButtons = ({
                     type: f.type,
                     url: f.url,
                     drive_file_id: f.drive_file_id,
+                    ...(f.data && !f.url ? { data: f.data } : {}),
                     value: f.value ? Number(f.value) : undefined,
                     remark: f.remark?.trim() || '',
                 }));
