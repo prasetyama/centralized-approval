@@ -19,7 +19,7 @@ from core.views import (
     ModuleVariableViewSet, CCEmailConfigViewSet, system_logs,
     PRNonTradeViewSet, PRTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
     MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
-    MasterTradeSKUView
+    MasterTradeSKUView, UploadPRTradeAttachmentDriveView
 )
 
 router = DefaultRouter()
@@ -69,8 +69,9 @@ urlpatterns = [
     # Dashboard
     path('dashboard/summary', dashboard_summary, name='dashboard-summary'),
 
-    # Master Trade SKU (Eorder_ProdMaster)
+    # Master Trade SKU (Eorder_ProdMaster) & PR Trade Drive Attachment
     path('master/trade-skus/', MasterTradeSKUView.as_view(), name='master-trade-skus'),
+    path('pr-trade/upload-attachment/', UploadPRTradeAttachmentDriveView.as_view(), name='pr-trade-upload-attachment'),
 
     # Admin CRUD (via router)
     path('admin/system-logs', system_logs, name='system-logs'),

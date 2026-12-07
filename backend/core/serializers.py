@@ -1068,7 +1068,7 @@ class PRTradeItemSerializer(serializers.ModelSerializer):
 class PRTradeAttachmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = PRTradeAttachment
-        fields = ['id', 'item_order', 'file_name', 'file_size', 'file_type', 'file_data', 'remark']
+        fields = ['id', 'item_order', 'file_name', 'file_size', 'file_type', 'file_url', 'drive_file_id', 'file_data', 'remark']
 
 
 class PRTradeSerializer(SitAwareSerializerMixin, serializers.ModelSerializer):

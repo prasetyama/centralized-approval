@@ -2217,12 +2217,15 @@ class PRTradeViewSet(viewsets.ModelViewSet):
 
         pr._pending_attachments = []
         for idx, att in enumerate(request.data.get('attachments', []), 1):
+            file_url = (att.get('file_url') or att.get('url') or '').strip()
             pr._pending_attachments.append({
                 'item_order': idx,
                 'file_name': att.get('file_name', ''),
                 'file_size': int(att.get('file_size') or 0),
                 'file_type': att.get('file_type', ''),
-                'file_data': att.get('file_data', ''),
+                'file_url': file_url,
+                'drive_file_id': (att.get('drive_file_id') or '').strip(),
+                'file_data': '' if file_url else (att.get('file_data') or ''),
                 'remark': att.get('remark', ''),
             })
 
@@ -2246,9 +2249,15 @@ class PRTradeViewSet(viewsets.ModelViewSet):
         for att_data in getattr(pr, '_pending_attachments', []):
             att_obj = PRTradeAttachment.objects.create(pr_trade=pr, **att_data)
             attachments_list.append({
+                'name': att_obj.file_name,
                 'file_name': att_obj.file_name,
+                'size': att_obj.file_size,
                 'file_size': att_obj.file_size,
+                'type': att_obj.file_type,
                 'file_type': att_obj.file_type,
+                'url': att_obj.file_url,
+                'file_url': att_obj.file_url,
+                'drive_file_id': att_obj.drive_file_id,
                 'remark': att_obj.remark,
             })
         return items_list, attachments_list
@@ -2522,6 +2531,39 @@ class MasterTradeSKUView(APIView):
         ]
 
         return Response({'count': total_count, 'results': results})
+
+
+class UploadPRTradeAttachmentDriveView(APIView):
+    """
+    Upload PR Trade attachment directly to dedicated Google Shared Drive / folder
+    and return the Drive URL.
+    """
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        from core.gdrive_service import GDriveUploadError, upload_pr_trade_attachment
+
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response({'detail': 'File wajib diunggah.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        pr_id = request.data.get('pr_id') or request.data.get('request_id')
+        try:
+            result = upload_pr_trade_attachment(file_obj, request_id=pr_id)
+            return Response({'success': True, **result}, status=status.HTTP_201_CREATED)
+        except GDriveUploadError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+    def delete(self, request):
+        from core.gdrive_service import delete_drive_file
+
+        file_id = request.query_params.get('file_id') or request.data.get('drive_file_id')
+        if not file_id:
+            return Response({'detail': 'drive_file_id wajib diisi.'}, status=status.HTTP_400_BAD_REQUEST)
+        deleted = delete_drive_file(file_id)
+        return Response({'success': deleted}, status=status.HTTP_200_OK)
+
 
 
 
