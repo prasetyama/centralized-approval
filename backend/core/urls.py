@@ -19,7 +19,7 @@ from core.views import (
     ModuleVariableViewSet, CCEmailConfigViewSet, system_logs,
     PRNonTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
     MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
-    UploadQuotationDriveView
+    UploadQuotationDriveView, DownloadQuotationDriveView
 )
 
 router = DefaultRouter()
@@ -68,8 +68,9 @@ urlpatterns = [
     # Dashboard
     path('dashboard/summary', dashboard_summary, name='dashboard-summary'),
 
-    # Quotation Shared Drive upload
+    # Quotation Shared Drive upload & direct download
     path('upload-quotation/', UploadQuotationDriveView.as_view(), name='upload-quotation-drive'),
+    path('download-quotation/', DownloadQuotationDriveView.as_view(), name='download-quotation-drive'),
 
     # Admin CRUD (via router)
     path('admin/system-logs', system_logs, name='system-logs'),

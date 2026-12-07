@@ -2157,6 +2157,38 @@ class UploadQuotationDriveView(APIView):
         return Response({'success': deleted}, status=status.HTTP_200_OK)
 
 
+class DownloadQuotationDriveView(APIView):
+    """
+    Proxy-download a quotation file directly from Google Shared Drive.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from django.http import HttpResponse
+        from core.gdrive_service import GDriveUploadError, download_drive_file
+
+        file_id = (request.query_params.get('file_id') or '').strip()
+        raw_url = (request.query_params.get('url') or '').strip()
+        if not file_id and raw_url:
+            m = re.search(r'/file/d/([a-zA-Z0-9_-]+)', raw_url) or re.search(r'[?&]id=([a-zA-Z0-9_-]+)', raw_url)
+            if m:
+                file_id = m.group(1)
+
+        if not file_id:
+            return Response({'detail': 'file_id atau url Drive wajib diisi.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        override_name = (request.query_params.get('filename') or '').strip()
+        try:
+            content, drive_name, mime_type = download_drive_file(file_id)
+            download_name = (override_name or drive_name).replace('"', '')
+            resp = HttpResponse(content, content_type=mime_type)
+            resp['Content-Disposition'] = f'attachment; filename="{download_name}"'
+            return resp
+        except GDriveUploadError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+
+
 
 
 

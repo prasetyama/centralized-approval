@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FileText, Download, Eye, X, ExternalLink, Image as ImageIcon, Paperclip, CheckCircle2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/atoms/Button';
 import { formatFileSize, formatCurrency } from '@/lib/utils';
+import api from '@/services/api';
 
 export interface AttachmentItem {
     id: string;
@@ -66,7 +67,16 @@ export const isQuotationSelected = (file: AttachmentItem, selectedQuotation?: an
     return false;
 };
 
-export const downloadFile = (file: { name: string; data?: string; url?: string; type?: string }) => {
+const extractDriveFileId = (file: { url?: string; drive_file_id?: string; raw?: any }): string | null => {
+    if (file.drive_file_id) return file.drive_file_id;
+    if (file.raw?.drive_file_id) return file.raw.drive_file_id;
+    const url = file.url || '';
+    if (!url.includes('drive.google.com') && !url.includes('docs.google.com')) return null;
+    const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return match ? match[1] : null;
+};
+
+export const downloadFile = async (file: { name: string; data?: string; url?: string; type?: string; drive_file_id?: string; raw?: any }) => {
     const fileUrl = file.data || file.url;
     if (!fileUrl) return;
 
@@ -93,15 +103,37 @@ export const downloadFile = (file: { name: string; data?: string; url?: string; 
         } catch (err) {
             console.error('Failed to download base64 file', err);
         }
-    } else {
-        const a = document.createElement('a');
-        a.href = fileUrl;
-        a.download = file.name || 'download';
-        a.target = '_blank';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        return;
     }
+
+    const driveFileId = extractDriveFileId(file);
+    if (driveFileId) {
+        try {
+            const blob: any = await api.get('/download-quotation/', {
+                params: { file_id: driveFileId, filename: file.name || undefined },
+                responseType: 'blob',
+            });
+            const blobUrl = URL.createObjectURL(blob instanceof Blob ? blob : new Blob([blob]));
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = file.name || 'download';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+            return;
+        } catch (err) {
+            console.error('Failed to direct-download from Google Drive', err);
+        }
+    }
+
+    const a = document.createElement('a');
+    a.href = fileUrl;
+    a.download = file.name || 'download';
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
 };
 
 export const viewFile = (file: { name: string; data?: string; url?: string; type?: string }) => {

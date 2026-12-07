@@ -288,3 +288,75 @@ def delete_drive_file(file_id: str) -> bool:
         logger.warning(f"Failed to delete Shared Drive file {file_id}: {exc}")
         return False
 
+
+GOOGLE_WORKSPACE_EXPORT_MAP = {
+    'application/vnd.google-apps.document': (
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        '.docx',
+    ),
+    'application/vnd.google-apps.spreadsheet': (
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        '.xlsx',
+    ),
+    'application/vnd.google-apps.presentation': (
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        '.pptx',
+    ),
+}
+
+
+def download_drive_file(file_id: str) -> tuple[bytes, str, str]:
+    """
+    Download a file directly from Google Shared Drive via Service Account.
+    Returns (content_bytes, filename, mime_type).
+    """
+    if not file_id:
+        raise GDriveUploadError('file_id wajib diisi.', status_code=400)
+
+    headers = _get_auth_headers()
+    meta_resp = requests.get(
+        f"{DRIVE_FILES_URL}/{file_id}",
+        headers=headers,
+        params={'supportsAllDrives': 'true', 'fields': 'id,name,mimeType'},
+        timeout=15,
+    )
+    if meta_resp.status_code != 200:
+        raise GDriveUploadError(
+            f"File tidak ditemukan di Google Drive (HTTP {meta_resp.status_code}).",
+            status_code=404 if meta_resp.status_code == 404 else 500,
+        )
+
+    meta = meta_resp.json()
+    filename = meta.get('name') or 'download'
+    mime_type = meta.get('mimeType') or 'application/octet-stream'
+
+    if mime_type.startswith('application/vnd.google-apps.'):
+        export_mime, ext = GOOGLE_WORKSPACE_EXPORT_MAP.get(
+            mime_type, ('application/pdf', '.pdf')
+        )
+        if not filename.lower().endswith(ext):
+            filename = f"{filename}{ext}"
+        file_resp = requests.get(
+            f"{DRIVE_FILES_URL}/{file_id}/export",
+            headers=headers,
+            params={'mimeType': export_mime},
+            timeout=60,
+        )
+        mime_type = export_mime
+    else:
+        file_resp = requests.get(
+            f"{DRIVE_FILES_URL}/{file_id}",
+            headers=headers,
+            params={'alt': 'media', 'supportsAllDrives': 'true'},
+            timeout=60,
+        )
+
+    if file_resp.status_code != 200:
+        raise GDriveUploadError(
+            f"Gagal mengunduh file dari Google Drive (HTTP {file_resp.status_code}).",
+            status_code=500,
+        )
+
+    return file_resp.content, filename, mime_type
+
+
