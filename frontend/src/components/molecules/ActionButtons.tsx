@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw, UserPlus } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw, UserPlus, Loader2, ExternalLink } from 'lucide-react';
+import api from '@/services/api';
 import { Button } from '@/components/atoms/Button';
 import { Card } from '@/components/atoms/Card';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -11,7 +12,9 @@ interface QuotationFile {
     name: string;
     size: number;
     type: string;
-    data: string;
+    url: string;
+    drive_file_id?: string;
+    data?: string;
     value?: string;
     remark?: string;
 }
@@ -82,6 +85,7 @@ const getMinDeliveryDate = (): string => {
 };
 
 export const ActionButtons = ({
+    requestId,
     onApprove,
     onReject,
     onRevise,
@@ -110,6 +114,7 @@ export const ActionButtons = ({
     const [poNumber, setPoNumber] = useState(initialPoNumber);
     const [prNumber, setPrNumber] = useState(initialPrNumber);
     const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>([]);
+    const [uploadingQuotation, setUploadingQuotation] = useState(false);
     const [selectedQuotId, setSelectedQuotId] = useState<string>('');
     const [useAdhoc, setUseAdhoc] = useState(false);
     const [adhocNotes, setAdhocNotes] = useState('');
@@ -160,34 +165,55 @@ export const ActionButtons = ({
         }
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files || e.target.files.length === 0) return;
         const filesArray = Array.from(e.target.files);
+        e.target.value = '';
 
-        filesArray.forEach((file) => {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const base64Data = event.target?.result as string;
+        setUploadingQuotation(true);
+        setQuotationError(null);
+        try {
+            for (const file of filesArray) {
+                const formData = new FormData();
+                formData.append('file', file);
+                if (requestId) {
+                    formData.append('request_id', String(requestId));
+                }
+                const res: any = await api.post('/upload-quotation/', formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                });
+                const uploaded = res?.url ? res : res?.data;
+                if (!uploaded?.url) {
+                    throw new Error('Drive URL tidak ditemukan pada response upload.');
+                }
                 setQuotationFiles((prev) => [
                     ...prev,
                     {
-                        name: file.name,
-                        size: file.size,
-                        type: file.type,
-                        data: base64Data,
+                        name: uploaded.name || file.name,
+                        size: Number(uploaded.size ?? file.size) || 0,
+                        type: uploaded.type || file.type,
+                        url: uploaded.url,
+                        drive_file_id: uploaded.drive_file_id,
                         value: '',
                         remark: '',
-                    }
+                    },
                 ]);
-            };
-            reader.readAsDataURL(file);
-        });
-
-        if (quotationError) setQuotationError(null);
+            }
+        } catch (err: any) {
+            const msg = getCleanErrorMessage(err);
+            setQuotationError(msg);
+            addToast(msg, 'error');
+        } finally {
+            setUploadingQuotation(false);
+        }
     };
 
     const handleRemoveFile = (indexToRemove: number) => {
+        const target = quotationFiles[indexToRemove];
         setQuotationFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+        if (target?.drive_file_id) {
+            api.delete('/upload-quotation/', { params: { file_id: target.drive_file_id } }).catch(() => { });
+        }
     };
 
     const handleQuotationFieldChange = (index: number, field: 'value' | 'remark', val: string) => {
@@ -268,7 +294,8 @@ export const ActionButtons = ({
                     name: f.name,
                     size: f.size,
                     type: f.type,
-                    data: f.data,
+                    url: f.url,
+                    drive_file_id: f.drive_file_id,
                     value: f.value ? Number(f.value) : undefined,
                     remark: f.remark?.trim() || '',
                 }));
@@ -463,13 +490,23 @@ export const ActionButtons = ({
                                     </div>
 
                                     {/* Upload Trigger Area */}
-                                    <label className="border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 hover:bg-indigo-50/20 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all">
-                                        <UploadCloud size={28} className="text-indigo-500 mb-1" />
-                                        <span className="text-xs font-semibold text-slate-700">Upload Attachment</span>
+                                    <label className={cn(
+                                        "border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 hover:bg-indigo-50/20 rounded-xl p-4 flex flex-col items-center justify-center transition-all",
+                                        uploadingQuotation ? "opacity-60 cursor-wait pointer-events-none" : "cursor-pointer"
+                                    )}>
+                                        {uploadingQuotation ? (
+                                            <Loader2 size={28} className="text-indigo-500 mb-1 animate-spin" />
+                                        ) : (
+                                            <UploadCloud size={28} className="text-indigo-500 mb-1" />
+                                        )}
+                                        <span className="text-xs font-semibold text-slate-700">
+                                            {uploadingQuotation ? 'Uploading attachment' : 'Upload Attachment'}
+                                        </span>
                                         <span className="text-[11px] text-slate-400 mt-0.5">Can upload multiple files (PDF, Image, Doc, etc)</span>
                                         <input
                                             type="file"
                                             multiple
+                                            disabled={uploadingQuotation}
                                             className="hidden"
                                             onChange={handleFileChange}
                                         />
@@ -485,6 +522,18 @@ export const ActionButtons = ({
                                                             <FileText size={16} className="text-indigo-600 shrink-0" />
                                                             <span className="font-semibold text-slate-800 truncate">{file.name}</span>
                                                             <span className="text-[10px] text-slate-400 shrink-0">({formatFileSize(file.size)})</span>
+                                                            {file.url && (
+                                                                <a
+                                                                    href={file.url}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 hover:underline shrink-0"
+                                                                    title="Open in Google Drive"
+                                                                >
+                                                                    <ExternalLink size={12} />
+                                                                    Drive
+                                                                </a>
+                                                            )}
                                                         </div>
                                                         <button
                                                             type="button"
@@ -798,7 +847,8 @@ export const ActionButtons = ({
                                         showModal === 'REVISE' && "bg-amber-600 hover:bg-amber-700 text-white border-transparent shadow-sm",
                                     )}
                                     onClick={handleAction}
-                                    loading={isLoading}
+                                    loading={isLoading || uploadingQuotation}
+                                    disabled={uploadingQuotation}
                                 >
                                     {showModal === 'REVISE' ? 'Submit Revision' : `Confirm ${showModal?.toLowerCase()}`}
                                 </Button>

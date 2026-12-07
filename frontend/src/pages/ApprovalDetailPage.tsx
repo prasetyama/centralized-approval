@@ -727,6 +727,7 @@ export const ApprovalDetailPage = () => {
                     )}
 
                     <ActionButtons
+                        requestId={detail.id}
                         onApprove={async (comments, dlvdate, step_data) => { await actionMutation.mutateAsync({ action: 'approve', comments, dlvdate, step_data }); }}
                         onReject={async (comments) => { await actionMutation.mutateAsync({ action: 'reject', comments }); }}
                         onRevise={async (comments) => { await actionMutation.mutateAsync({ action: 'revise', comments }); }}
