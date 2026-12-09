@@ -1369,4 +1369,147 @@ class PRNonTradeItem(models.Model):
         return f"[{self.goods_code}] {self.description} x {self.quantity} {self.unit}"
 
 
+class PRTradeSequence(models.Model):
+    """Sequence counter for generating PR Trade running numbers per year and company/code_name."""
+    code_name = models.CharField(max_length=50)
+    year = models.IntegerField()
+    last_number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = 'aw_pr_trade_sequence'
+        unique_together = ['code_name', 'year']
+
+    def __str__(self):
+        return f"{self.code_name}/{self.year}: {self.last_number}"
+
+
+class PRTrade(models.Model):
+    """
+    PR Trade Header Model to save form data (Draft and Submitted).
+    Format: PR/{code_name}/TR/{year}/{6_digit_running_number}
+    """
+    STATUS_CHOICES = [
+        ('DRAFT', 'Draft'),
+        ('SUBMITTED', 'Submitted'),
+        ('REVISE', 'Revise'),
+        ('CANCELLED', 'Cancelled'),
+    ]
+
+    transaction_id = models.CharField(
+        max_length=100,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Format: PR/{code_name}/TR/{year}/{6_digit_running_number}"
+    )
+    transaction_date = models.DateField(default=timezone.localdate)
+    requestor = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='pr_trade_requests'
+    )
+    requestor_name = models.CharField(max_length=255)
+    requester_department = models.CharField(max_length=255, blank=True, default='')
+    requester_company = models.CharField(max_length=255, blank=True, default='')
+
+    # General Data
+    purpose = models.TextField(blank=True, default='')
+
+    # Goods Detail
+    container_count = models.IntegerField(null=True, blank=True)
+    container_type = models.CharField(max_length=100, blank=True, default='')
+    etd = models.DateTimeField(null=True, blank=True)
+    eta = models.DateTimeField(null=True, blank=True)
+    lead_time = models.CharField(max_length=100, blank=True, default='')
+
+    submission_remark = models.TextField(blank=True, default='')
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='DRAFT'
+    )
+    approval_request = models.ForeignKey(
+        ApprovalRequest,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='pr_trade_headers'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'aw_pr_trade'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.transaction_id or 'Draft'} - {self.requestor_name} ({self.status})"
+
+    @classmethod
+    def generate_transaction_id(cls, code_name='HO', date_obj=None):
+        if not date_obj:
+            date_obj = timezone.localdate()
+        year = date_obj.year
+        code_clean = (code_name or 'HO').upper().replace(' ', '_')
+
+        with transaction.atomic():
+            seq, _ = PRTradeSequence.objects.select_for_update().get_or_create(
+                code_name=code_clean,
+                year=year,
+                defaults={'last_number': 0}
+            )
+            seq.last_number += 1
+            seq.save()
+            running_num = f"{seq.last_number:06d}"
+            return f"PR/{code_clean}/TR/{year}/{running_num}"
+
+
+class PRTradeItem(models.Model):
+    """Detail SKU items for PR Trade form."""
+    pr_trade = models.ForeignKey(
+        PRTrade,
+        on_delete=models.CASCADE,
+        related_name='items'
+    )
+    item_order = models.PositiveIntegerField(default=1)
+    sku = models.CharField(max_length=100)
+    description = models.CharField(max_length=255)
+    unit = models.CharField(max_length=50, blank=True, default='')
+    brand = models.CharField(max_length=100, blank=True, default='')
+    order_request = models.DecimalField(max_digits=14, decimal_places=2, default=1)
+    price = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = 'aw_pr_trade_item'
+        ordering = ['item_order', 'id']
+
+    def __str__(self):
+        return f"[{self.sku}] {self.description} x {self.order_request}"
+
+
+class PRTradeAttachment(models.Model):
+    """Attachments for PR Trade form."""
+    pr_trade = models.ForeignKey(
+        PRTrade,
+        on_delete=models.CASCADE,
+        related_name='attachments'
+    )
+    item_order = models.PositiveIntegerField(default=1)
+    file_name = models.CharField(max_length=255)
+    file_size = models.PositiveIntegerField(default=0)
+    file_type = models.CharField(max_length=150, blank=True, default='')
+    file_data = models.TextField(blank=True, default='')
+    remark = models.TextField(blank=True, default='')
+
+    class Meta:
+        db_table = 'aw_pr_trade_attachment'
+        ordering = ['item_order', 'id']
+
+    def __str__(self):
+        return f"{self.file_name} ({self.pr_trade_id})"
+
+
+
 
