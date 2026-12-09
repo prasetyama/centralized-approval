@@ -1500,6 +1500,8 @@ class PRTradeAttachment(models.Model):
     file_name = models.CharField(max_length=255)
     file_size = models.PositiveIntegerField(default=0)
     file_type = models.CharField(max_length=150, blank=True, default='')
+    file_url = models.URLField(max_length=1000, blank=True, default='')
+    drive_file_id = models.CharField(max_length=255, blank=True, default='')
     file_data = models.TextField(blank=True, default='')
     remark = models.TextField(blank=True, default='')
 

@@ -19,7 +19,7 @@ from core.views import (
     ModuleVariableViewSet, CCEmailConfigViewSet, system_logs,
     PRNonTradeViewSet, PRTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
     MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
-    MasterTradeSKUView, UploadQuotationDriveView
+    MasterTradeSKUView, UploadQuotationDriveView, UploadPRTradeAttachmentDriveView
 )
 
 router = DefaultRouter()
@@ -71,6 +71,8 @@ urlpatterns = [
 
     # Quotation Shared Drive upload
     path('upload-quotation/', UploadQuotationDriveView.as_view(), name='upload-quotation-drive'),
+    # PR Trade Shared Drive upload
+    path('pr-trade/upload-attachment/', UploadPRTradeAttachmentDriveView.as_view(), name='upload-pr-trade-attachment-drive'),
     # Master Trade SKU (Eorder_ProdMaster)
     path('master/trade-skus/', MasterTradeSKUView.as_view(), name='master-trade-skus'),
 

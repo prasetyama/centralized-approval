@@ -56,7 +56,17 @@ def _get_auth_headers() -> dict[str, str]:
     return {'Authorization': f'Bearer {creds.token}'}
 
 
-def _get_configured_root_ids() -> list[str]:
+def _get_configured_root_ids(category: str = 'quotation') -> list[str]:
+    if category == 'pr_trade':
+        raw_trade_multi = (os.getenv('GDRIVE_PR_TRADE_SHARED_DRIVE_IDS') or '').strip()
+        if raw_trade_multi:
+            ids = [x.strip() for x in raw_trade_multi.split(',') if x.strip()]
+            if ids:
+                return ids
+        trade_single = (os.getenv('GDRIVE_PR_TRADE_FOLDER_ID') or '').strip()
+        if trade_single:
+            return [trade_single]
+
     raw_multi = (os.getenv('GDRIVE_SHARED_DRIVE_IDS') or '').strip()
     if raw_multi:
         ids = [x.strip() for x in raw_multi.split(',') if x.strip()]
@@ -107,11 +117,16 @@ def _estimate_drive_item_count(drive_id: str, headers: dict[str, str]) -> int:
     return count
 
 
-def _select_target_root(headers: dict[str, str]) -> str:
-    root_ids = _get_configured_root_ids()
+def _select_target_root(headers: dict[str, str], category: str = 'quotation') -> str:
+    root_ids = _get_configured_root_ids(category=category)
     if not root_ids:
+        env_hint = (
+            'GDRIVE_PR_TRADE_SHARED_DRIVE_IDS / GDRIVE_PR_TRADE_FOLDER_ID'
+            if category == 'pr_trade'
+            else 'GDRIVE_SHARED_DRIVE_IDS / GDRIVE_FOLDER_ID'
+        )
         raise GDriveUploadError(
-            'Konfigurasi GDRIVE_SHARED_DRIVE_IDS / GDRIVE_FOLDER_ID belum diisi pada environment server.',
+            f'Konfigurasi {env_hint} belum diisi pada environment server.',
             status_code=500,
         )
 
@@ -187,20 +202,30 @@ def _get_or_create_subfolder(parent_id: str, folder_name: str, headers: dict[str
     return folder_id
 
 
-def upload_quotation_file(file_obj, request_id: str | int | None = None) -> dict:
+def upload_drive_file(file_obj, request_id: str | int | None = None, category: str = 'quotation') -> dict:
     """
     Upload a Django UploadedFile to Google Shared Drive under YYYY/MM sharded folder
     and return metadata with the Drive URL.
     """
     headers = _get_auth_headers()
-    root_id = _select_target_root(headers)
+    root_id = _select_target_root(headers, category=category)
+
+    target_parent_id = root_id
+    if category == 'pr_trade' and not (
+        (os.getenv('GDRIVE_PR_TRADE_SHARED_DRIVE_IDS') or '').strip()
+        or (os.getenv('GDRIVE_PR_TRADE_FOLDER_ID') or '').strip()
+    ):
+        target_parent_id = _get_or_create_subfolder(root_id, 'PR_Trade', headers)
 
     now = timezone.localtime()
-    year_folder_id = _get_or_create_subfolder(root_id, str(now.year), headers)
+    year_folder_id = _get_or_create_subfolder(target_parent_id, str(now.year), headers)
     month_folder_id = _get_or_create_subfolder(year_folder_id, f"{now.month:02d}", headers)
 
-    original_name = getattr(file_obj, 'name', 'quotation') or 'quotation'
-    prefix = f"REQ-{request_id}_" if request_id else ''
+    original_name = getattr(file_obj, 'name', 'attachment') or 'attachment'
+    if request_id:
+        prefix = f"PRT-{request_id}_" if category == 'pr_trade' else f"REQ-{request_id}_"
+    else:
+        prefix = ''
     drive_filename = f"{prefix}{original_name}"
     mime_type = getattr(file_obj, 'content_type', None) or 'application/octet-stream'
     file_bytes = file_obj.read()
@@ -259,6 +284,14 @@ def upload_quotation_file(file_obj, request_id: str | int | None = None) -> dict
         'size': file_size,
         'type': mime_type,
     }
+
+
+def upload_quotation_file(file_obj, request_id: str | int | None = None) -> dict:
+    return upload_drive_file(file_obj, request_id=request_id, category='quotation')
+
+
+def upload_pr_trade_attachment(file_obj, request_id: str | int | None = None) -> dict:
+    return upload_drive_file(file_obj, request_id=request_id, category='pr_trade')
 
 
 def delete_drive_file(file_id: str) -> bool:
