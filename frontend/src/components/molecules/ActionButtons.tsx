@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw, UserPlus } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { CheckCircle2, XCircle, AlertTriangle, Paperclip, UploadCloud, FileText, Trash2, Eye, RotateCcw, UserPlus, Loader2, ExternalLink } from 'lucide-react';
+import api from '@/services/api';
 import { Button } from '@/components/atoms/Button';
 import { Card } from '@/components/atoms/Card';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -11,10 +12,28 @@ interface QuotationFile {
     name: string;
     size: number;
     type: string;
-    data: string;
+    url: string;
+    drive_file_id?: string;
+    data?: string;
     value?: string;
     remark?: string;
+    isExisting?: boolean;
 }
+
+const mapInitialQuotations = (list?: any[]): QuotationFile[] => {
+    if (!Array.isArray(list)) return [];
+    return list.map((f) => ({
+        name: f.name || f.filename || 'Quotation',
+        size: Number(f.size) || 0,
+        type: f.type || f.content_type || '',
+        url: f.url || f.file_path || '',
+        drive_file_id: f.drive_file_id,
+        data: f.data || f.base64,
+        value: f.value != null ? String(f.value) : '',
+        remark: f.remark || '',
+        isExisting: true,
+    }));
+};
 
 interface ActionButtonsProps {
     requestId?: number;
@@ -34,6 +53,7 @@ interface ActionButtonsProps {
     selectedQuotation?: any;
     initialPrNumber?: string;
     initialPoNumber?: string;
+    initialQuotations?: any[];
     allowAdhoc?: boolean;
     adhocUserId?: number | null;
     adhocUserName?: string | null;
@@ -82,6 +102,7 @@ const getMinDeliveryDate = (): string => {
 };
 
 export const ActionButtons = ({
+    requestId,
     onApprove,
     onReject,
     onRevise,
@@ -98,6 +119,7 @@ export const ActionButtons = ({
     selectedQuotation,
     initialPrNumber = '',
     initialPoNumber = '',
+    initialQuotations = [],
     allowAdhoc = false,
     adhocUserId = null,
     adhocUserName = null,
@@ -109,7 +131,16 @@ export const ActionButtons = ({
     const [dlvdate, setDlvdate] = useState('');
     const [poNumber, setPoNumber] = useState(initialPoNumber);
     const [prNumber, setPrNumber] = useState(initialPrNumber);
-    const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>([]);
+    const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>(() => mapInitialQuotations(initialQuotations));
+    const [nextStepMode, setNextStepMode] = useState<'APPROVAL_QUOTATION' | 'PURCHASING_APPROVAL'>('APPROVAL_QUOTATION');
+    const [uploadingQuotation, setUploadingQuotation] = useState(false);
+
+    useEffect(() => {
+        if (showModal === 'APPROVE') {
+            setQuotationFiles(mapInitialQuotations(initialQuotations));
+            setNextStepMode('APPROVAL_QUOTATION');
+        }
+    }, [showModal]);
     const [selectedQuotId, setSelectedQuotId] = useState<string>('');
     const [useAdhoc, setUseAdhoc] = useState(false);
     const [adhocNotes, setAdhocNotes] = useState('');
@@ -160,34 +191,55 @@ export const ActionButtons = ({
         }
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files || e.target.files.length === 0) return;
         const filesArray = Array.from(e.target.files);
+        e.target.value = '';
 
-        filesArray.forEach((file) => {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const base64Data = event.target?.result as string;
+        setUploadingQuotation(true);
+        setQuotationError(null);
+        try {
+            for (const file of filesArray) {
+                const formData = new FormData();
+                formData.append('file', file);
+                if (requestId) {
+                    formData.append('request_id', String(requestId));
+                }
+                const res: any = await api.post('/upload-quotation/', formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                });
+                const uploaded = res?.url ? res : res?.data;
+                if (!uploaded?.url) {
+                    throw new Error('Drive URL tidak ditemukan pada response upload.');
+                }
                 setQuotationFiles((prev) => [
                     ...prev,
                     {
-                        name: file.name,
-                        size: file.size,
-                        type: file.type,
-                        data: base64Data,
+                        name: uploaded.name || file.name,
+                        size: Number(uploaded.size ?? file.size) || 0,
+                        type: uploaded.type || file.type,
+                        url: uploaded.url,
+                        drive_file_id: uploaded.drive_file_id,
                         value: '',
                         remark: '',
-                    }
+                    },
                 ]);
-            };
-            reader.readAsDataURL(file);
-        });
-
-        if (quotationError) setQuotationError(null);
+            }
+        } catch (err: any) {
+            const msg = getCleanErrorMessage(err);
+            setQuotationError(msg);
+            addToast(msg, 'error');
+        } finally {
+            setUploadingQuotation(false);
+        }
     };
 
     const handleRemoveFile = (indexToRemove: number) => {
+        const target = quotationFiles[indexToRemove];
         setQuotationFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+        if (target?.drive_file_id && !target.isExisting) {
+            api.delete('/upload-quotation/', { params: { file_id: target.drive_file_id } }).catch(() => { });
+        }
     };
 
     const handleQuotationFieldChange = (index: number, field: 'value' | 'remark', val: string) => {
@@ -229,12 +281,14 @@ export const ActionButtons = ({
                 setPoError('PO Number is required');
                 hasError = true;
             }
-            if (requiresQuotation && quotationFiles.length === 0) {
-                setQuotationError('Quotation attachment is required (minimum 1 file)');
-                hasError = true;
-            } else if (requiresQuotation && quotationFiles.some((f) => !f.value?.trim() || isNaN(Number(f.value)) || Number(f.value) <= 0)) {
-                setQuotationError('Valid value (> 0) is required for each quotation');
-                hasError = true;
+            if (requiresQuotation && nextStepMode === 'APPROVAL_QUOTATION') {
+                if (quotationFiles.length === 0) {
+                    setQuotationError('Quotation attachment is required (minimum 1 file)');
+                    hasError = true;
+                } else if (quotationFiles.some((f) => !f.value?.trim() || isNaN(Number(f.value)) || Number(f.value) <= 0)) {
+                    setQuotationError('Valid value (> 0) is required for each quotation');
+                    hasError = true;
+                }
             }
             if (requiresApprovalQuotation) {
                 const effectiveId = selectedQuotId || (availableQuotations?.length === 1 ? availableQuotations[0].id : '');
@@ -263,12 +317,17 @@ export const ActionButtons = ({
             const stepData: Record<string, any> = {};
             if (requiresPr && prNumber.trim()) stepData.pr_number = prNumber.trim();
             if (requiresPo && poNumber.trim()) stepData.po_number = poNumber.trim();
-            if (requiresQuotation && quotationFiles.length > 0) {
+            if (requiresQuotation) {
+                stepData.next_step_mode = nextStepMode;
+            }
+            if (requiresQuotation && nextStepMode === 'APPROVAL_QUOTATION' && quotationFiles.length > 0) {
                 stepData.quotation = quotationFiles.map((f) => ({
                     name: f.name,
                     size: f.size,
                     type: f.type,
-                    data: f.data,
+                    url: f.url,
+                    drive_file_id: f.drive_file_id,
+                    ...(f.data && !f.url ? { data: f.data } : {}),
                     value: f.value ? Number(f.value) : undefined,
                     remark: f.remark?.trim() || '',
                 }));
@@ -453,80 +512,131 @@ export const ActionButtons = ({
                             )}
 
                             {showModal === 'APPROVE' && requiresQuotation && (
-                                <div className="space-y-2">
-                                    <div className="flex justify-between items-center">
-                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                                            <Paperclip size={14} className="text-indigo-600" />
-                                            Attachment Quotation <span className="text-red-500">*</span>
+                                <div className="space-y-3">
+                                    {/* Next Step Approval Dropdown */}
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                                            Next Step Approval <span className="text-red-500">*</span>
                                         </label>
-                                        {quotationError && <span className="text-[10px] font-bold text-red-500 uppercase">{quotationError}</span>}
+                                        <select
+                                            value={nextStepMode}
+                                            onChange={(e) => {
+                                                const val = e.target.value as 'APPROVAL_QUOTATION' | 'PURCHASING_APPROVAL';
+                                                setNextStepMode(val);
+                                                if (val === 'PURCHASING_APPROVAL' && quotationError) {
+                                                    setQuotationError(null);
+                                                }
+                                            }}
+                                            className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-3 text-sm font-medium text-slate-800 transition-all focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                                        >
+                                            <option value="APPROVAL_QUOTATION">
+                                                Approval Quotation
+                                            </option>
+                                            <option value="PURCHASING_APPROVAL">
+                                                Purchasing Approval
+                                            </option>
+                                        </select>
                                     </div>
 
-                                    {/* Upload Trigger Area */}
-                                    <label className="border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 hover:bg-indigo-50/20 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition-all">
-                                        <UploadCloud size={28} className="text-indigo-500 mb-1" />
-                                        <span className="text-xs font-semibold text-slate-700">Upload Attachment</span>
-                                        <span className="text-[11px] text-slate-400 mt-0.5">Can upload multiple files (PDF, Image, Doc, etc)</span>
-                                        <input
-                                            type="file"
-                                            multiple
-                                            className="hidden"
-                                            onChange={handleFileChange}
-                                        />
-                                    </label>
+                                    {nextStepMode === 'APPROVAL_QUOTATION' && (
+                                        <>
+                                            <div className="flex justify-between items-center">
+                                                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                                                    <Paperclip size={14} className="text-indigo-600" />
+                                                    Attachment Quotation <span className="text-red-500">*</span>
+                                                </label>
+                                                {quotationError && <span className="text-[10px] font-bold text-red-500 uppercase">{quotationError}</span>}
+                                            </div>
 
-                                    {/* Attached Files List */}
-                                    {quotationFiles.length > 0 && (
-                                        <div className="space-y-2.5 max-h-64 overflow-y-auto pt-1 pr-0.5">
-                                            {quotationFiles.map((file, idx) => (
-                                                <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <div className="flex items-center gap-2 truncate">
-                                                            <FileText size={16} className="text-indigo-600 shrink-0" />
-                                                            <span className="font-semibold text-slate-800 truncate">{file.name}</span>
-                                                            <span className="text-[10px] text-slate-400 shrink-0">({formatFileSize(file.size)})</span>
-                                                        </div>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleRemoveFile(idx)}
-                                                            className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-slate-200 shrink-0"
-                                                            title="Hapus file"
-                                                        >
-                                                            <Trash2 size={14} />
-                                                        </button>
-                                                    </div>
+                                            {/* Upload Trigger Area */}
+                                            <label className={cn(
+                                                "border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/50 hover:bg-indigo-50/20 rounded-xl p-4 flex flex-col items-center justify-center transition-all",
+                                                uploadingQuotation ? "opacity-60 cursor-wait pointer-events-none" : "cursor-pointer"
+                                            )}>
+                                                {uploadingQuotation ? (
+                                                    <Loader2 size={28} className="text-indigo-500 mb-1 animate-spin" />
+                                                ) : (
+                                                    <UploadCloud size={28} className="text-indigo-500 mb-1" />
+                                                )}
+                                                <span className="text-xs font-semibold text-slate-700">
+                                                    {uploadingQuotation ? 'Uploading attachment' : 'Upload Attachment'}
+                                                </span>
+                                                <span className="text-[11px] text-slate-400 mt-0.5">Can upload multiple files (PDF, Image, Doc, etc)</span>
+                                                <input
+                                                    type="file"
+                                                    multiple
+                                                    disabled={uploadingQuotation}
+                                                    className="hidden"
+                                                    onChange={handleFileChange}
+                                                />
+                                            </label>
 
-                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                                        <div>
-                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                                                                Value <span className="text-red-500">*</span>
-                                                            </label>
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                step="any"
-                                                                placeholder="e.g. 15000000"
-                                                                value={file.value ?? ''}
-                                                                onChange={(e) => handleQuotationFieldChange(idx, 'value', e.target.value)}
-                                                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                                            />
+                                            {/* Attached Files List */}
+                                            {quotationFiles.length > 0 && (
+                                                <div className="space-y-2.5 max-h-64 overflow-y-auto pt-1 pr-0.5">
+                                                    {quotationFiles.map((file, idx) => (
+                                                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <div className="flex items-center gap-2 truncate">
+                                                                    <FileText size={16} className="text-indigo-600 shrink-0" />
+                                                                    <span className="font-semibold text-slate-800 truncate">{file.name}</span>
+                                                                    <span className="text-[10px] text-slate-400 shrink-0">({formatFileSize(file.size)})</span>
+                                                                    {file.url && (
+                                                                        <a
+                                                                            href={file.url}
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 hover:underline shrink-0"
+                                                                            title="Open in Google Drive"
+                                                                        >
+                                                                            <ExternalLink size={12} />
+                                                                            Drive
+                                                                        </a>
+                                                                    )}
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleRemoveFile(idx)}
+                                                                    className="text-slate-400 hover:text-red-600 transition-colors p-1 rounded hover:bg-slate-200 shrink-0"
+                                                                    title="Hapus file"
+                                                                >
+                                                                    <Trash2 size={14} />
+                                                                </button>
+                                                            </div>
+
+                                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                                <div>
+                                                                    <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                                                                        Value <span className="text-red-500">*</span>
+                                                                    </label>
+                                                                    <input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        step="any"
+                                                                        placeholder="e.g. 15000000"
+                                                                        value={file.value ?? ''}
+                                                                        onChange={(e) => handleQuotationFieldChange(idx, 'value', e.target.value)}
+                                                                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                                                                        Remark
+                                                                    </label>
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Vendor / notes..."
+                                                                        value={file.remark ?? ''}
+                                                                        onChange={(e) => handleQuotationFieldChange(idx, 'remark', e.target.value)}
+                                                                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                                    />
+                                                                </div>
+                                                            </div>
                                                         </div>
-                                                        <div>
-                                                            <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                                                                Remark
-                                                            </label>
-                                                            <input
-                                                                type="text"
-                                                                placeholder="Vendor / notes..."
-                                                                value={file.remark ?? ''}
-                                                                onChange={(e) => handleQuotationFieldChange(idx, 'remark', e.target.value)}
-                                                                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                                            />
-                                                        </div>
-                                                    </div>
+                                                    ))}
                                                 </div>
-                                            ))}
-                                        </div>
+                                            )}
+                                        </>
                                     )}
                                 </div>
                             )}
@@ -798,7 +908,8 @@ export const ActionButtons = ({
                                         showModal === 'REVISE' && "bg-amber-600 hover:bg-amber-700 text-white border-transparent shadow-sm",
                                     )}
                                     onClick={handleAction}
-                                    loading={isLoading}
+                                    loading={isLoading || uploadingQuotation}
+                                    disabled={uploadingQuotation}
                                 >
                                     {showModal === 'REVISE' ? 'Submit Revision' : `Confirm ${showModal?.toLowerCase()}`}
                                 </Button>

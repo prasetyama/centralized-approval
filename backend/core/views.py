@@ -2462,6 +2462,35 @@ class MasterCarNumberViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = ['company_id']
 
 
+class UploadQuotationDriveView(APIView):
+    """
+    Upload quotation attachment directly to Google Shared Drive and return the Drive URL.
+    """
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        from core.gdrive_service import GDriveUploadError, upload_quotation_file
+
+        file_obj = request.FILES.get('file')
+        if not file_obj:
+            return Response({'detail': 'File wajib diunggah.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        request_id = request.data.get('request_id')
+        try:
+            result = upload_quotation_file(file_obj, request_id=request_id)
+            return Response({'success': True, **result}, status=status.HTTP_201_CREATED)
+        except GDriveUploadError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
+
+    def delete(self, request):
+        from core.gdrive_service import delete_drive_file
+
+        file_id = request.query_params.get('file_id') or request.data.get('drive_file_id')
+        if not file_id:
+            return Response({'detail': 'drive_file_id wajib diisi.'}, status=status.HTTP_400_BAD_REQUEST)
+        deleted = delete_drive_file(file_id)
+        return Response({'success': deleted}, status=status.HTTP_200_OK)
 class MasterTradeSKUView(APIView):
     """
     Search SKU master from Eorder_ProdMaster (material_code & material_description).

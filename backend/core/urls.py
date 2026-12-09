@@ -19,7 +19,7 @@ from core.views import (
     ModuleVariableViewSet, CCEmailConfigViewSet, system_logs,
     PRNonTradeViewSet, PRTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
     MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
-    MasterTradeSKUView
+    MasterTradeSKUView, UploadQuotationDriveView
 )
 
 router = DefaultRouter()
@@ -69,6 +69,8 @@ urlpatterns = [
     # Dashboard
     path('dashboard/summary', dashboard_summary, name='dashboard-summary'),
 
+    # Quotation Shared Drive upload
+    path('upload-quotation/', UploadQuotationDriveView.as_view(), name='upload-quotation-drive'),
     # Master Trade SKU (Eorder_ProdMaster)
     path('master/trade-skus/', MasterTradeSKUView.as_view(), name='master-trade-skus'),
 
