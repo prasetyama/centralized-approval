@@ -686,8 +686,21 @@ class HistoryView(generics.ListAPIView):
                 action__in=[AuditLog.Action.APPROVED, AuditLog.Action.REJECTED]
             ).values_list('request_id', flat=True).distinct()
 
+            # Exclude requests currently waiting for this user (shown in Inbox / Waiting for Me)
+            dept_ids = user.get_department_ids() if hasattr(user, 'get_department_ids') else []
+            waiting_request_ids = ApprovalStep.objects.filter(
+                status=ApprovalStep.StepStatus.WAITING,
+                request__status=ApprovalRequest.Status.IN_PROGRESS,
+            ).filter(
+                Q(assigned_to=user) |
+                Q(approver_type='REQUESTOR', request__requester=user) |
+                Q(approver_type='TARGET_DEPT_ROLE', target_department_id__in=dept_ids)
+            ).values_list('request_id', flat=True)
+
             queryset = ApprovalRequest.objects.filter(
                 id__in=request_ids
+            ).exclude(
+                id__in=waiting_request_ids
             ).select_related('module', 'requester')
 
             return _apply_approval_request_filters_and_sort(queryset, self.request.query_params)
