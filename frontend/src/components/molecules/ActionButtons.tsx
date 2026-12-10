@@ -134,11 +134,15 @@ export const ActionButtons = ({
     const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>(() => mapInitialQuotations(initialQuotations));
     const [nextStepMode, setNextStepMode] = useState<'APPROVAL_QUOTATION' | 'PURCHASING_APPROVAL'>('APPROVAL_QUOTATION');
     const [uploadingQuotation, setUploadingQuotation] = useState(false);
+    const [showQuotationConfirm, setShowQuotationConfirm] = useState(false);
 
     useEffect(() => {
         if (showModal === 'APPROVE') {
             setQuotationFiles(mapInitialQuotations(initialQuotations));
             setNextStepMode('APPROVAL_QUOTATION');
+            setShowQuotationConfirm(false);
+        } else {
+            setShowQuotationConfirm(false);
         }
     }, [showModal]);
     const [selectedQuotId, setSelectedQuotId] = useState<string>('');
@@ -251,7 +255,7 @@ export const ActionButtons = ({
         }
     };
 
-    const handleAction = async () => {
+    const handleAction = async (confirmed = false) => {
         if (!showModal) return;
 
         let hasError = false;
@@ -304,6 +308,11 @@ export const ActionButtons = ({
         }
 
         if (hasError) return;
+
+        if (showModal === 'APPROVE' && requiresQuotation && !confirmed) {
+            setShowQuotationConfirm(true);
+            return;
+        }
 
         try {
             setError(null);
@@ -382,6 +391,7 @@ export const ActionButtons = ({
                 }
             }
 
+            setShowQuotationConfirm(false);
             setShowModal(null);
             setComments('');
             setDlvdate('');
@@ -393,6 +403,7 @@ export const ActionButtons = ({
             setAdhocNotes('');
             setAdhocError(null);
         } catch (err: any) {
+            setShowQuotationConfirm(false);
             const errorMessage = getCleanErrorMessage(err);
             addToast(errorMessage, 'error');
         }
@@ -885,6 +896,7 @@ export const ActionButtons = ({
                                     variant="ghost"
                                     className="flex-1"
                                     onClick={() => {
+                                        setShowQuotationConfirm(false);
                                         setShowModal(null);
                                         setError(null);
                                         setDlvDateError(null);
@@ -903,11 +915,52 @@ export const ActionButtons = ({
                                         showModal === 'APPROVE' && "bg-emerald-600 hover:bg-emerald-700",
                                         showModal === 'REVISE' && "bg-amber-600 hover:bg-amber-700 text-white border-transparent shadow-sm",
                                     )}
-                                    onClick={handleAction}
+                                    onClick={() => handleAction(false)}
                                     loading={isLoading || uploadingQuotation}
                                     disabled={uploadingQuotation}
                                 >
                                     {showModal === 'REVISE' ? 'Submit Revision' : `Confirm ${showModal?.toLowerCase()}`}
+                                </Button>
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+            )}
+
+            {showModal === 'APPROVE' && requiresQuotation && showQuotationConfirm && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+                    <Card className="w-full max-w-md shadow-2xl border-slate-200">
+                        <div className="p-6 space-y-4">
+                            <div className="flex items-start gap-3">
+                                <div className="p-2.5 rounded-full bg-amber-100 text-amber-600 shrink-0">
+                                    <AlertTriangle size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-bold text-slate-900">
+                                        Confirmation
+                                    </h3>
+                                    <p className="text-sm text-slate-500 mt-1">
+                                        Please make sure the quotation data and the next step selection are correct before proceeding.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3 pt-1">
+                                <Button
+                                    variant="ghost"
+                                    className="flex-1"
+                                    disabled={isLoading}
+                                    onClick={() => setShowQuotationConfirm(false)}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    variant="primary"
+                                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                                    loading={isLoading}
+                                    onClick={() => handleAction(true)}
+                                >
+                                    Submit
                                 </Button>
                             </div>
                         </div>
