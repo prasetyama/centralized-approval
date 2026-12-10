@@ -945,8 +945,6 @@ class WorkflowEngine:
             missing_fields = []
             for field in current_step.required_inputs:
                 field_key = field.get('key') if isinstance(field, dict) else field
-                if field_key == 'quotation' and next_step_mode == 'PURCHASING_APPROVAL':
-                    continue
                 if not step_data.get(field_key):
                     field_label = field.get('label', field_key) if isinstance(field, dict) else field_key
                     missing_fields.append(str(field_label))
