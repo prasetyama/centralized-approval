@@ -874,6 +874,7 @@ def dashboard_summary(request):
         # Pending for current user (inbox count)
         if user.is_superuser:
             inbox_count = ApprovalRequest.objects.filter(status=ApprovalRequest.Status.IN_PROGRESS).count()
+            in_progress_count = status_counts.get('IN_PROGRESS', 0)
         else:
             waiting_ids = ApprovalStep.objects.filter(
                 status=ApprovalStep.StepStatus.WAITING
@@ -887,9 +888,18 @@ def dashboard_summary(request):
                 user=user
             ).values_list('request_id', flat=True)
 
+            inbox_request_ids = set(waiting_ids) | set(discussion_ids)
+
             inbox_count = ApprovalRequest.objects.filter(
-                id__in=set(waiting_ids) | set(discussion_ids),
+                id__in=inbox_request_ids,
                 status=ApprovalRequest.Status.IN_PROGRESS
+            ).distinct().count()
+
+            # Exclude requests currently Waiting for Me so Inbox and In Progress don't overlap
+            in_progress_count = relevant_requests.filter(
+                status=ApprovalRequest.Status.IN_PROGRESS
+            ).exclude(
+                id__in=inbox_request_ids
             ).distinct().count()
 
         # My submitted requests
@@ -923,7 +933,7 @@ def dashboard_summary(request):
                 'status_counts': {
                     'draft': status_counts.get('DRAFT', 0),
                     'pending': status_counts.get('PENDING', 0),
-                    'in_progress': status_counts.get('IN_PROGRESS', 0),
+                    'in_progress': in_progress_count,
                     'approved': status_counts.get('APPROVED', 0),
                     'rejected': status_counts.get('REJECTED', 0),
                     'revised': status_counts.get('REVISED', 0),
