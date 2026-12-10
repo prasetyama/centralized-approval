@@ -39,7 +39,6 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
         last_name: initialData?.last_name || '',
         role: initialData?.role ?? '',
         is_sit: Boolean(initialData?.is_sit || initialData?.role_code?.toUpperCase() === 'SIT'),
-        division: initialData?.division || '',
         is_active: initialData?.is_active ?? true,
         primary_company: initialData?.primary_company || initialData?.company_id || '',
         is_approver: initialData?.is_approver || false,
