@@ -847,7 +847,10 @@ def dashboard_summary(request):
             relevant_requests = ApprovalRequest.objects.all()
         else:
             # 1. Tasks I have handled in the past (Approved/Rejected)
-            acted_request_ids = AuditLog.objects.filter(actor=user).values_list('request_id', flat=True)
+            acted_request_ids = AuditLog.objects.filter(
+                actor=user,
+                action__in=[AuditLog.Action.APPROVED, AuditLog.Action.REJECTED]
+            ).values_list('request_id', flat=True)
             
             # 2. Requests currently waiting for my department
             dept_waiting_request_ids = ApprovalStep.objects.filter(
@@ -895,8 +898,9 @@ def dashboard_summary(request):
                 status=ApprovalRequest.Status.IN_PROGRESS
             ).distinct().count()
 
-            # Exclude requests currently Waiting for Me so Inbox and In Progress don't overlap
-            in_progress_count = relevant_requests.filter(
+            # Match HistoryView IN_PROGRESS items (approved/rejected by user, excluding Waiting for Me)
+            in_progress_count = ApprovalRequest.objects.filter(
+                id__in=acted_request_ids,
                 status=ApprovalRequest.Status.IN_PROGRESS
             ).exclude(
                 id__in=inbox_request_ids
