@@ -57,7 +57,8 @@ from core.models import (
     Company, OrganizationStructure, Brand, UserBrand, MasterWorkflowCriteria, RequestWatcher, ModuleVariable,
     CCEmailConfig, MasterAsset, MasterWBS, MasterEquipment, MasterGoods,
     MasterCarNumber,
-    PRNonTrade, PRNonTradeItem, PRNonTradeSequence
+    PRNonTrade, PRNonTradeItem, PRNonTradeSequence,
+    PRTrade, PRTradeItem, PRTradeAttachment, PRTradeSequence
 )
 from core.serializers import (
     ModuleSerializer, RoleSerializer, UserListSerializer, UserDetailSerializer,
@@ -71,7 +72,8 @@ from core.serializers import (
     RequestWatcherSerializer, ModuleVariableSerializer, CCEmailConfigSerializer,
     MasterAssetSerializer, MasterWBSSerializer, MasterEquipmentSerializer, MasterGoodsSerializer,
     MasterCarNumberSerializer,
-    PRNonTradeSerializer, PRNonTradeItemSerializer
+    PRNonTradeSerializer, PRNonTradeItemSerializer,
+    PRTradeSerializer
 )
 from core.engine import WorkflowEngine
 from core import email_service
@@ -2117,6 +2119,340 @@ class PRNonTradeViewSet(viewsets.ModelViewSet):
         }, status=status.HTTP_200_OK)
 
 
+class PRTradeViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint for PR Trade form submission & draft management.
+    Integrates with Centralized Approval Workflow upon submission.
+    """
+    serializer_class = PRTradeSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = PRNonTradePagination
+
+    def get_base_queryset(self):
+        user = self.request.user
+        if user.is_staff or user.is_superuser:
+            return PRTrade.objects.all().select_related('approval_request').prefetch_related('items', 'attachments')
+        return PRTrade.objects.filter(requestor=user).select_related('approval_request').prefetch_related('items', 'attachments')
+
+    def get_queryset(self):
+        qs = self.get_base_queryset()
+
+        status_param = self.request.query_params.get('status')
+        if status_param and status_param != 'ALL':
+            if status_param == 'IN_PROGRESS':
+                qs = qs.filter(
+                    Q(status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING']) |
+                    Q(approval_request__status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING'])
+                ).exclude(
+                    status__in=['DRAFT', 'CANCELLED', 'REVISE', 'REVISED', 'APPROVED', 'REJECTED']
+                ).exclude(
+                    approval_request__status__in=['REVISED', 'CANCELLED', 'APPROVED', 'REJECTED']
+                )
+            elif status_param in ('APPROVED', 'REJECTED'):
+                qs = qs.filter(
+                    Q(status=status_param) | Q(approval_request__status=status_param)
+                ).exclude(status__in=['DRAFT', 'CANCELLED'])
+            else:
+                qs = qs.filter(
+                    Q(status=status_param) | Q(approval_request__status=status_param)
+                )
+
+        search_param = (self.request.query_params.get('search') or '').strip()
+        if search_param:
+            qs = qs.filter(
+                Q(transaction_id__icontains=search_param) |
+                Q(purpose__icontains=search_param) |
+                Q(requestor_name__icontains=search_param) |
+                Q(requester_department__icontains=search_param) |
+                Q(status__icontains=search_param) |
+                Q(approval_request__status__icontains=search_param)
+            )
+
+        return qs
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        if isinstance(response.data, dict):
+            base_qs = self.get_base_queryset()
+            response.data['total_all'] = base_qs.count()
+            response.data['draft_count'] = base_qs.filter(status='DRAFT').count()
+            response.data['submitted_count'] = base_qs.filter(
+                Q(status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING']) |
+                Q(approval_request__status__in=['SUBMITTED', 'IN_PROGRESS', 'PENDING'])
+            ).exclude(
+                status__in=['DRAFT', 'CANCELLED', 'REVISE', 'REVISED', 'APPROVED', 'REJECTED']
+            ).exclude(
+                approval_request__status__in=['REVISED', 'CANCELLED', 'APPROVED', 'REJECTED']
+            ).count()
+            response.data['approved_count'] = base_qs.filter(
+                Q(status='APPROVED') | Q(approval_request__status='APPROVED')
+            ).exclude(status__in=['DRAFT', 'CANCELLED']).count()
+            response.data['rejected_count'] = base_qs.filter(
+                Q(status='REJECTED') | Q(approval_request__status='REJECTED')
+            ).exclude(status__in=['DRAFT', 'CANCELLED']).count()
+            response.data['revised_count'] = base_qs.filter(
+                Q(status='REVISED') | Q(approval_request__status='REVISED')
+            ).exclude(status__in=['DRAFT', 'CANCELLED']).count()
+        return response
+
+    def _populate_pr_trade(self, pr, request):
+        from decimal import Decimal, InvalidOperation
+        from django.utils.dateparse import parse_date, parse_datetime
+
+        user = request.user
+        dept = user.department if hasattr(user, 'department') else ''
+        comp = user.company if hasattr(user, 'company') else ''
+
+        tx_date_raw = request.data.get('transaction_date')
+        if tx_date_raw:
+            parsed_date = parse_date(str(tx_date_raw).split('T')[0])
+            if parsed_date:
+                pr.transaction_date = parsed_date
+
+        pr.requestor_name = user.get_full_name() or user.username
+        pr.requester_department = request.data.get('requester_department') or dept
+        pr.requester_company = request.data.get('requester_company') or comp
+        pr.purpose = request.data.get('purpose', '')
+
+        raw_cc = request.data.get('container_count')
+        if raw_cc in (None, ''):
+            pr.container_count = None
+        else:
+            try:
+                pr.container_count = int(raw_cc)
+            except (TypeError, ValueError):
+                pr.container_count = None
+
+        pr.container_type = request.data.get('container_type', '') or ''
+        etd_raw = request.data.get('etd')
+        eta_raw = request.data.get('eta')
+        pr.etd = parse_datetime(etd_raw) if etd_raw else None
+        pr.eta = parse_datetime(eta_raw) if eta_raw else None
+        pr.lead_time = request.data.get('lead_time', '') or ''
+        pr.submission_remark = request.data.get('submission_remark', '') or ''
+
+        def to_decimal(val, default='0'):
+            try:
+                return Decimal(str(val)) if val not in (None, '') else Decimal(default)
+            except (InvalidOperation, TypeError, ValueError):
+                return Decimal(default)
+
+        pr._pending_items = []
+        for idx, item in enumerate(request.data.get('items', []), 1):
+            qty = to_decimal(item.get('order_request'), '1')
+            price = to_decimal(item.get('price'), '0')
+            pr._pending_items.append({
+                'item_order': idx,
+                'sku': item.get('sku', ''),
+                'description': item.get('description', ''),
+                'unit': item.get('unit', ''),
+                'brand': item.get('brand', ''),
+                'order_request': qty,
+                'price': price,
+                'total': qty * price,
+            })
+
+        pr._pending_attachments = []
+        for idx, att in enumerate(request.data.get('attachments', []), 1):
+            pr._pending_attachments.append({
+                'item_order': idx,
+                'file_name': att.get('file_name', ''),
+                'file_size': int(att.get('file_size') or 0),
+                'file_type': att.get('file_type', ''),
+                'file_data': att.get('file_data', ''),
+                'remark': att.get('remark', ''),
+            })
+
+    def _save_children(self, pr):
+        pr.items.all().delete()
+        items_list = []
+        for item_data in getattr(pr, '_pending_items', []):
+            item_obj = PRTradeItem.objects.create(pr_trade=pr, **item_data)
+            items_list.append({
+                'sku': item_obj.sku,
+                'description': item_obj.description,
+                'unit': item_obj.unit,
+                'brand': item_obj.brand,
+                'order_request': float(item_obj.order_request),
+                'price': float(item_obj.price),
+                'total': float(item_obj.total),
+            })
+
+        pr.attachments.all().delete()
+        attachments_list = []
+        for att_data in getattr(pr, '_pending_attachments', []):
+            att_obj = PRTradeAttachment.objects.create(pr_trade=pr, **att_data)
+            attachments_list.append({
+                'file_name': att_obj.file_name,
+                'file_size': att_obj.file_size,
+                'file_type': att_obj.file_type,
+                'remark': att_obj.remark,
+            })
+        return items_list, attachments_list
+
+    @action(detail=False, methods=['post'], url_path='save-draft')
+    def save_draft(self, request):
+        pr_id = request.data.get('id')
+        user = request.user
+
+        if pr_id:
+            try:
+                pr = PRTrade.objects.get(id=pr_id, requestor=user)
+            except PRTrade.DoesNotExist:
+                return Response({'detail': 'PR Trade record not found.'}, status=status.HTTP_404_NOT_FOUND)
+        else:
+            pr = PRTrade(requestor=user)
+
+        self._populate_pr_trade(pr, request)
+        pr.status = 'DRAFT'
+        pr.save()
+        pr.refresh_from_db()
+        self._save_children(pr)
+
+        return Response({
+            'success': True,
+            'message': 'PR Trade draft saved successfully.',
+            'data': PRTradeSerializer(pr).data
+        }, status=status.HTTP_200_OK if pr_id else status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['post'], url_path='submit')
+    def submit_pr(self, request):
+        pr_id = request.data.get('id')
+        code_name = request.data.get('code_name') or 'HO'
+        user = request.user
+        if hasattr(user, 'company_code') and user.company_code:
+            code_name = user.company_code
+
+        if not (request.data.get('purpose') or '').strip():
+            return Response({'detail': 'Purpose is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.data.get('items'):
+            return Response({'detail': 'At least 1 SKU item is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if pr_id:
+            try:
+                pr = PRTrade.objects.get(id=pr_id, requestor=user)
+            except PRTrade.DoesNotExist:
+                return Response({'detail': 'PR Trade record not found.'}, status=status.HTTP_404_NOT_FOUND)
+        else:
+            pr = PRTrade(requestor=user)
+
+        if not pr.transaction_id:
+            pr.transaction_id = PRTrade.generate_transaction_id(code_name=code_name)
+
+        self._populate_pr_trade(pr, request)
+        pr.status = 'SUBMITTED'
+        pr.save()
+        pr.refresh_from_db()
+        items_list, attachments_list = self._save_children(pr)
+
+        module, _ = Module.objects.get_or_create(
+            code='PR_TRADE',
+            defaults={
+                'name': 'PR Trade',
+                'description': 'Purchase Request Trade Module',
+                'is_active': True,
+                'icon': 'store',
+                'color': '#4F46E5'
+            }
+        )
+
+        wf_def = WorkflowDefinition.objects.filter(module=module, is_active=True).first()
+        if not wf_def:
+            wf_def = WorkflowDefinition.objects.create(
+                module=module,
+                name='PR Trade Approval Workflow',
+                description='Approval workflow for Trade Purchase Requests',
+                total_steps=2,
+                is_active=True
+            )
+            spv_role = Role.objects.filter(code='SPV').first() or Role.objects.first()
+            if not spv_role:
+                spv_role = Role.objects.create(name='Supervisor', code='SPV')
+            mgr_role = Role.objects.filter(code='MGR').first() or spv_role
+            WorkflowStepDefinition.objects.create(
+                workflow=wf_def,
+                step_order=1,
+                name='Department Head Review',
+                approver_type=WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD,
+                role_required=spv_role
+            )
+            WorkflowStepDefinition.objects.create(
+                workflow=wf_def,
+                step_order=2,
+                name='Finance / Manager Approval',
+                approver_type=WorkflowStepDefinition.ApproverType.ROLE,
+                role_required=mgr_role
+            )
+
+        payload = {
+            'pr_type': 'TRADE',
+            'transaction_id': pr.transaction_id,
+            'transaction_date': str(pr.transaction_date),
+            'requestor_name': pr.requestor_name,
+            'requester_department': pr.requester_department,
+            'requester_company': pr.requester_company,
+            'purpose': pr.purpose,
+            'container_count': pr.container_count,
+            'container_type': pr.container_type,
+            'etd': pr.etd.isoformat() if pr.etd else None,
+            'eta': pr.eta.isoformat() if pr.eta else None,
+            'lead_time': pr.lead_time,
+            'submission_remark': pr.submission_remark,
+            'items': items_list,
+            'attachments': attachments_list,
+        }
+
+        if pr.approval_request:
+            approval_request = pr.approval_request
+            approval_request.payload = payload
+            approval_request.description = pr.purpose
+            approval_request.title = f"PR Trade - {pr.transaction_id}"
+            approval_request.status = ApprovalRequest.Status.IN_PROGRESS
+            approval_request.current_step = 1
+            approval_request.save(update_fields=['payload', 'description', 'title', 'status', 'current_step', 'updated_at'])
+
+            steps = approval_request.steps.all().order_by('step_order')
+            for s in steps:
+                s.status = ApprovalStep.StepStatus.WAITING if s.step_order == 1 else ApprovalStep.StepStatus.PENDING
+                s.comments = ''
+                s.acted_at = None
+                s.save(update_fields=['status', 'comments', 'acted_at'])
+
+            AuditLog.objects.create(
+                request=approval_request,
+                actor=user,
+                action=AuditLog.Action.SUBMITTED,
+                details=f"PR Trade Form has been revised and resubmitted by the requester ({user.get_full_name() or user.username}).",
+                ip_address=_get_client_ip(request),
+                payload_snapshot=approval_request.payload,
+            )
+
+            step1 = steps.filter(step_order=1).first()
+            if step1:
+                transaction.on_commit(lambda: email_service.send_step_notification(step1))
+        else:
+            approval_request = WorkflowEngine.submit_request(
+                module_code='PR_TRADE',
+                workflow_id=wf_def.id,
+                requester=user,
+                title=f"PR Trade - {pr.transaction_id}",
+                payload=payload,
+                description=pr.purpose,
+                priority='MEDIUM',
+                reference_id=pr.transaction_id,
+                ip_address=_get_client_ip(request),
+            )
+            pr.approval_request = approval_request
+            pr.save(update_fields=['approval_request'])
+
+        return Response({
+            'success': True,
+            'message': f'PR Trade submitted successfully with Reference ID: {pr.transaction_id}',
+            'data': PRTradeSerializer(pr).data,
+            'approval_request_id': approval_request.id
+        }, status=status.HTTP_200_OK)
+
+
 class MasterAssetViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = MasterAsset.objects.all()
     serializer_class = MasterAssetSerializer
@@ -2192,6 +2528,66 @@ class UploadQuotationDriveView(APIView):
             return Response({'detail': 'drive_file_id wajib diisi.'}, status=status.HTTP_400_BAD_REQUEST)
         deleted = delete_drive_file(file_id)
         return Response({'success': deleted}, status=status.HTTP_200_OK)
+class MasterTradeSKUView(APIView):
+    """
+    Search SKU master from Eorder_ProdMaster (material_code & material_description).
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        import os
+        from django.db import connection
+
+        search = (request.query_params.get('search') or '').strip()
+        try:
+            page = max(1, int(request.query_params.get('page', 1)))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = min(100, max(1, int(request.query_params.get('page_size', 10))))
+        except (TypeError, ValueError):
+            page_size = 10
+
+        offset = (page - 1) * page_size
+        eorder_db = (os.getenv('EORDER_DB_NAME', 'db-rds') or 'db-rds').strip().replace('`', '')
+        table_ref = f"`{eorder_db}`.`Eorder_ProdMaster`"
+
+        where_clause = "WHERE Material_Code IS NOT NULL AND Material_Code != ''"
+        params = []
+        if search:
+            where_clause += " AND (Material_Code LIKE %s OR Material_Description LIKE %s)"
+            like_val = f"%{search}%"
+            params.extend([like_val, like_val])
+
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT COUNT(*) FROM {table_ref} {where_clause}", params)
+            total_count = cursor.fetchone()[0] or 0
+
+            cursor.execute(
+                f"""
+                SELECT id, Material_Code, Material_Description, BASEUOM, BRAND
+                FROM {table_ref}
+                {where_clause}
+                ORDER BY Material_Code ASC
+                LIMIT %s OFFSET %s
+                """,
+                [*params, page_size, offset],
+            )
+            rows = cursor.fetchall()
+
+        results = [
+            {
+                'id': row[0],
+                'code': row[1] or '',
+                'name': row[2] or '',
+                'description': row[2] or '',
+                'unit': row[3] or '',
+                'category': row[4] or '',
+            }
+            for row in rows
+        ]
+
+        return Response({'count': total_count, 'results': results})
 
 
 

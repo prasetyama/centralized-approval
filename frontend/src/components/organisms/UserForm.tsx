@@ -22,8 +22,6 @@ interface User {
     role: number | string;
     is_sit: boolean;
     is_active: boolean;
-    division: string;
-    department: string;
     primary_company: number | string;
     is_approver: boolean;
 }
@@ -43,7 +41,6 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
         is_sit: Boolean(initialData?.is_sit || initialData?.role_code?.toUpperCase() === 'SIT'),
         division: initialData?.division || '',
         is_active: initialData?.is_active ?? true,
-        department: initialData?.department || '',
         primary_company: initialData?.primary_company || initialData?.company_id || '',
         is_approver: initialData?.is_approver || false,
     });
@@ -98,9 +95,8 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
 
         mutation.mutate({
             ...formData,
-            role: parsedRole,
+            role: formData.role,
             is_sit: Boolean(formData.is_sit || isSitRoleSelected),
-            department: formData.department,
             primary_company: formData.primary_company ? Number(formData.primary_company) : null,
         });
     };
@@ -180,19 +176,10 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
                             label="Company"
                             options={[{ value: '', label: 'Select Company' }, ...companyOptions]}
                             value={formData.primary_company}
-                            onChange={(e) => setFormData({ ...formData, primary_company: e.target.value ? parseInt(e.target.value, 10) : '' })}
-                        />
-                        <Input
-                            label="Division"
-                            placeholder="Division"
-                            value={formData.division}
-                            onChange={(e) => setFormData({ ...formData, division: e.target.value })}
-                        />
-                        <Input
-                            label="Department"
-                            placeholder="Warehouse"
-                            value={formData.department}
-                            onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                            onChange={(e) => setFormData({
+                                ...formData,
+                                primary_company: e.target.value ? parseInt(e.target.value, 10) : '',
+                            })}
                         />
                     </div>
                     <div className="flex items-center gap-2">

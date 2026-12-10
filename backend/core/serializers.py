@@ -12,7 +12,8 @@ from core.models import (
     Company, OrganizationStructure, Brand, UserBrand, MasterWorkflowCriteria, RequestWatcher, ModuleVariable,
     UserRole, CCEmailConfig, MasterAsset, MasterWBS, MasterEquipment, MasterGoods,
     MasterCarNumber,
-    PRNonTrade, PRNonTradeItem, PRNonTradeSequence
+    PRNonTrade, PRNonTradeItem, PRNonTradeSequence,
+    PRTrade, PRTradeItem, PRTradeAttachment, PRTradeSequence
 )
 
 
