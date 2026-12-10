@@ -852,8 +852,10 @@ def dashboard_summary(request):
                 Q(id__in=dept_waiting_request_ids)
             ).distinct()
 
+        # Clear default Meta.ordering (['-created_at']) so Django groups solely by status
         status_counts = dict(
-            relevant_requests.values_list('status')
+            relevant_requests.order_by()
+            .values('status')
             .annotate(count=Count('id', distinct=True))
             .values_list('status', 'count')
         )
