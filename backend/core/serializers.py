@@ -1119,3 +1119,65 @@ class PRNonTradeSerializer(SitAwareSerializerMixin, serializers.ModelSerializer)
             for order, item_data in enumerate(items_data, 1):
                 PRNonTradeItem.objects.create(pr_non_trade=instance, item_order=order, **item_data)
         return instance
+
+class PRTradeItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PRTradeItem
+        fields = ['id', 'item_order', 'sku', 'description', 'unit', 'brand', 'order_request', 'price', 'total']
+
+
+class PRTradeAttachmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PRTradeAttachment
+        fields = ['id', 'item_order', 'file_name', 'file_size', 'file_type', 'file_url', 'drive_file_id', 'file_data', 'remark']
+
+class PRTradeSerializer(SitAwareSerializerMixin, serializers.ModelSerializer):
+    items = PRTradeItemSerializer(many=True, required=False)
+    attachments = PRTradeAttachmentSerializer(many=True, required=False)
+    transaction_date = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    approval_status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PRTrade
+        fields = [
+            'id', 'transaction_id', 'transaction_date', 'requestor', 'requestor_name',
+            'requester_department', 'requester_company', 'purpose',
+            'container_count', 'container_type', 'etd', 'eta', 'lead_time',
+            'submission_remark', 'status', 'approval_status', 'approval_request',
+            'created_at', 'updated_at', 'items', 'attachments'
+        ]
+        read_only_fields = ['id', 'requestor', 'status', 'approval_status', 'approval_request', 'created_at', 'updated_at']
+
+    def get_transaction_date(self, obj):
+        if not obj.transaction_date:
+            return None
+        if hasattr(obj.transaction_date, 'strftime'):
+            return obj.transaction_date.strftime('%Y-%m-%d')
+        return str(obj.transaction_date).split('T')[0]
+
+    def get_approval_status(self, obj):
+        if obj.approval_request_id:
+            try:
+                ar = obj.approval_request
+                if ar and (not obj.transaction_id or ar.reference_id == obj.transaction_id):
+                    return ar.status
+            except Exception:
+                pass
+
+        if obj.transaction_id:
+            ar = ApprovalRequest.objects.filter(reference_id=obj.transaction_id).only('status').first()
+            if ar:
+                return ar.status
+
+        return None
+
+    def get_status(self, obj):
+        if obj.status in ('DRAFT', 'CANCELLED'):
+            return obj.status
+
+        approval_status = self.get_approval_status(obj)
+        if approval_status:
+            return approval_status
+
+        return obj.status
