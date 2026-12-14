@@ -10,7 +10,10 @@ import {
     ChevronRight,
     X,
     Play,
-    Settings
+    Settings,
+    Terminal,
+    Mail,
+    Network
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
@@ -22,7 +25,10 @@ const navItems = [
     { name: 'Workflows', href: '/admin/workflows', icon: GitBranch, adminOnly: true },
     { name: 'User Management', href: '/admin/users', icon: Users, adminOnly: true },
     { name: 'Simulator', href: '/admin/workflow/simulator', icon: Play, adminOnly: true },
+    { name: 'Org Structure', href: '/admin/org-structure', icon: Network, adminOnly: true },
     { name: 'Master Data', href: '/admin/master-data', icon: Settings, adminOnly: true },
+    { name: 'CC Email Config', href: '/admin/cc-email-config', icon: Mail, adminOnly: true },
+    { name: 'System Logs', href: '/admin/system-logs', icon: Terminal, adminOnly: true },
 ];
 
 type SidebarProps = {
@@ -49,7 +55,15 @@ export const Sidebar = ({ isExpanded = false, setIsExpanded, isMobileOpen, setIs
                 isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
             )}
         >
-            <div className="flex flex-col flex-1 h-0 px-3 py-4">
+            <div className="flex flex-col flex-1 h-0 px-3 py-4 relative">
+
+                <button
+                    className="absolute top-8 -right-12 lg:hidden p-2 text-white rounded-lg"
+                    onClick={() => setIsMobileOpen(false)}
+                >
+                    <X size={30} />
+                </button>
+
                 <div className={cn("mb-4 flex items-center py-4", isExpanded ? "px-2" : "justify-center")}>
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
                         <GitBranch size={24} />
@@ -59,13 +73,6 @@ export const Sidebar = ({ isExpanded = false, setIsExpanded, isMobileOpen, setIs
                             Approval <span className="text-blue-600">HUB</span>
                         </span>
                     )}
-
-                    <button
-                        className="ml-auto lg:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-lg"
-                        onClick={() => setIsMobileOpen(false)}
-                    >
-                        <X size={20} />
-                    </button>
                 </div>
 
                 <div className={cn(
@@ -89,8 +96,9 @@ export const Sidebar = ({ isExpanded = false, setIsExpanded, isMobileOpen, setIs
 
                 <nav className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-thin">
                     {navItems.map((item) => {
-                        if (item.adminOnly && user?.role_code !== 'ADMIN') return null;
-                        if (item.userOnly && user?.role_code === 'ADMIN') return null;
+                        if (item.adminOnly && user?.role_level !== 'ADMIN') return null;
+                        if (item.userOnly && user?.role_level === 'ADMIN') return null;
+                        if (item.name === 'PR Non-Trade' && !user?.modules.includes('pr_non_trade')) return null;
 
                         return (
                             <NavLink
@@ -126,14 +134,18 @@ export const Sidebar = ({ isExpanded = false, setIsExpanded, isMobileOpen, setIs
             <div className="border-t border-slate-200 p-3 bg-white">
                 <div className={cn("mb-4 mt-2 flex items-center", isExpanded ? "px-2" : "justify-center")}>
                     <div className="h-9 w-9 shrink-0 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 font-semibold border border-slate-200">
-                        {user?.username?.[0]?.toUpperCase()}
+                        {user?.image ? (
+                            <img src={user.image} alt={user.name} className="w-full h-full object-cover rounded-full" />
+                        ) : (
+                            user?.username?.[0]?.toUpperCase()
+                        )}
                     </div>
                     {isExpanded && (
                         <div className="ml-3 overflow-hidden">
                             <p className="truncate text-sm font-semibold text-slate-900">
-                                {user?.first_name} {user?.last_name}
+                                {user?.name}
                             </p>
-                            <p className="truncate text-xs text-slate-500 font-medium">{user?.role_name}</p>
+                            <p className="truncate text-xs text-slate-500 font-medium">{user?.department}</p>
                         </div>
                     )}
                 </div>

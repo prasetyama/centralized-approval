@@ -6,7 +6,8 @@ Registers all models with the Django admin for easy data management.
 from django.contrib import admin
 from core.models import (
     Module, Role, User, WorkflowDefinition, WorkflowStepDefinition,
-    ApprovalRequest, ApprovalStep, AuditLog, Division, Brand, UserBrand, MasterWorkflowCriteria, ModuleVariable
+    ApprovalRequest, ApprovalStep, AuditLog, Division, Brand, UserBrand, MasterWorkflowCriteria, ModuleVariable,
+    UserRole, APIAuditLog, Company, Department, OrganizationStructure, MasterCarNumber
 )
 
 
@@ -14,6 +15,22 @@ from core.models import (
 class DivisionAdmin(admin.ModelAdmin):
     list_display = ['name', 'code', 'created_at']
     search_fields = ['name', 'code']
+
+@admin.register(Company)
+class CompanyAdmin(admin.ModelAdmin):
+    list_display = ['name', 'code', 'created_at']
+    search_fields = ['name', 'code']
+
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ['name', 'code', 'created_at']
+    search_fields = ['name', 'code']
+
+@admin.register(OrganizationStructure)
+class OrganizationStructureAdmin(admin.ModelAdmin):
+    list_display = ['user', 'company', 'department', 'position_title', 'level_order', 'reports_to', 'created_at']
+    list_filter = ['company', 'department', 'level_order']
+    search_fields = ['user__username', 'position_title']
 
 
 @admin.register(Brand)
@@ -55,11 +72,20 @@ class RoleAdmin(admin.ModelAdmin):
     search_fields = ['name', 'code']
 
 
+class UserRoleInline(admin.TabularInline):
+    model = UserRole
+    extra = 1
+
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ['username', 'email', 'role', 'division', 'department', 'is_approver', 'is_active']
-    list_filter = ['role', 'division', 'is_approver', 'is_active']
+    list_display = ['username', 'email', 'division', 'department', 'is_approver', 'is_active', 'roles']
+    list_filter = ['division', 'is_approver', 'is_active', 'user_roles__role']
     search_fields = ['username', 'email', 'first_name', 'last_name']
+    inlines = [UserRoleInline]
+
+    def roles(self, obj):
+        return ", ".join([ur.role.name for ur in obj.user_roles.all()])
+    roles.short_description = 'Roles'
 
 
 class WorkflowStepDefinitionInline(admin.TabularInline):
@@ -98,3 +124,24 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ['action']
     search_fields = ['details']
     readonly_fields = ['request', 'step', 'actor', 'action', 'details', 'ip_address', 'payload_snapshot', 'timestamp']
+
+@admin.register(APIAuditLog)
+class APIAuditLogAdmin(admin.ModelAdmin):
+    list_display = ['endpoint', 'method', 'response_status', 'user', 'execution_time_ms', 'timestamp']
+    list_filter = ['method', 'response_status', 'endpoint']
+    search_fields = ['endpoint', 'error_message', 'payload']
+    readonly_fields = [f.name for f in APIAuditLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MasterCarNumber)
+class MasterCarNumberAdmin(admin.ModelAdmin):
+    list_display = ['code', 'description', 'company_id', 'created_at']
+    search_fields = ['code', 'description']
+    list_filter = ['company_id']
+

@@ -6,13 +6,23 @@ export interface User {
     email: string;
     first_name: string;
     last_name: string;
+    name: string;
     role_name: string;
     role_code: string;
+    role_level: string;
     department: string;
+    department_id?: number | null;
+    company?: string;
+    company_id?: number | null;
+    company_code?: string;
+    company_details?: any;
+    modules: string[];
+    title: string;
     is_approver: boolean;
     is_superuser: boolean;
     is_staff: boolean;
     role: number
+    image: string
 }
 
 export interface LoginResponse {
@@ -24,16 +34,24 @@ export interface LoginResponse {
     };
 }
 
+const getCookieDomain = () => {
+    return window.location.hostname.includes('ceresnl.com') ? '.ceresnl.com' : window.location.hostname;
+};
+
+const removeCookie = (name: string) => {
+    const domain = getCookieDomain();
+    document.cookie = name + "=;expires=Thu, 01 Jan 1970 00:00:00 GMT;domain=" + domain + ";path=/";
+};
+
 /**
  * Auth Service.
  * Manages authentication API calls and token storage.
+ * Uses cookies (sso_token) instead of localStorage.
  */
 export const authService = {
     login: async (credentials: any): Promise<LoginResponse> => {
         const response: any = await api.post('/auth/login', credentials);
-        if (response.success) {
-            localStorage.setItem('auth_token', response.data.token);
-        }
+        // Token is managed via SSO cookie, no need to store manually
         return response;
     },
 
@@ -41,7 +59,7 @@ export const authService = {
         try {
             await api.post('/auth/logout');
         } finally {
-            localStorage.removeItem('auth_token');
+            removeCookie('sso_token');
         }
     },
 

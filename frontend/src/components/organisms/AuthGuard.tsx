@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 
 /**
@@ -19,8 +19,22 @@ export const AuthGuard = ({ children }: { children: React.ReactNode }) => {
 
     if (!isAuthenticated) {
         // Save the location they were trying to access
-        return <Navigate to="/login" state={{ from: location }} replace />;
+        return <Navigate to="/" state={{ from: location }} replace />;
     }
 
     return <>{children}</>;
+};
+
+export const NonApproverGuard = ({ children }: { children?: React.ReactNode }) => {
+    const { user, loading } = useAuth();
+
+    if (loading) {
+        return null;
+    }
+
+    if (user?.is_approver) {
+        return <Navigate to="/pr-non-trade" replace />;
+    }
+
+    return children ? <>{children}</> : <Outlet />;
 };

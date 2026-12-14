@@ -7,17 +7,21 @@ All approval logic is centralized here — modules should NOT implement their ow
 """
 import json
 import urllib.request
+from datetime import timedelta
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.conf import settings
 from rest_framework.exceptions import ValidationError
+import logging
 
 from core.models import (
     Module, WorkflowDefinition, WorkflowStepDefinition,
-    ApprovalRequest, ApprovalStep, AuditLog, User, Division,
-    Brand, RequestWatcher
+    ApprovalRequest, ApprovalStep, AuditLog, User, Division, Department,
+    Company, OrganizationStructure, Brand, RequestWatcher
 )
 from core.state_machine import can_transition
+from core import email_service
 
 
 class WorkflowEngine:
@@ -75,10 +79,60 @@ class WorkflowEngine:
         return True
 
     @staticmethod
+    def _insert_adhoc_step(approval_request, after_step, adhoc_user, created_by, step_name=None, notes=''):
+        """
+        Insert a 1-level ad-hoc approval step immediately after `after_step`.
+        Shifts all subsequent steps by +1 in descending order to avoid unique_together collisions.
+        """
+        subsequent_steps = list(
+            ApprovalStep.objects.filter(
+                request=approval_request,
+                step_order__gt=after_step.step_order
+            ).order_by('-step_order')
+        )
+        for s in subsequent_steps:
+            s.step_order += 1
+            s.save(update_fields=['step_order'])
+
+        new_order = after_step.step_order + 1
+        user_display = adhoc_user.get_full_name() or adhoc_user.username
+        adhoc_step = ApprovalStep.objects.create(
+            request=approval_request,
+            step_order=new_order,
+            name=(step_name or '').strip() or f"Ad-Hoc Approval ({user_display})",
+            approver_type=WorkflowStepDefinition.ApproverType.USER,
+            assigned_to=adhoc_user,
+            user_required=adhoc_user,
+            status=ApprovalStep.StepStatus.PENDING,
+            allow_adhoc=False,
+            is_adhoc=True,
+            adhoc_created_by=created_by,
+            step_data={'adhoc_notes': notes.strip()} if notes and notes.strip() else {},
+        )
+        return adhoc_step
+
+    @staticmethod
+    def _remove_adhoc_steps(approval_request):
+        """
+        Delete any dynamically inserted ad-hoc steps (is_adhoc=True) and re-index
+        remaining steps sequentially (1, 2, ..., N).
+        """
+        adhoc_qs = ApprovalStep.objects.filter(request=approval_request, is_adhoc=True)
+        if not adhoc_qs.exists():
+            return
+        adhoc_qs.delete()
+        remaining = list(ApprovalStep.objects.filter(request=approval_request).order_by('step_order'))
+        for idx, s in enumerate(remaining, start=1):
+            if s.step_order != idx:
+                s.step_order = idx
+                s.save(update_fields=['step_order'])
+
+    @staticmethod
     def _activate_next_step(approval_request):
         """
         Find and activate the next non-skipped step.
         If no more steps, mark the request as APPROVED.
+        Sends email notification to the next approver, or final approved email to requester.
         """
         next_step = ApprovalStep.objects.filter(
             request=approval_request,
@@ -97,17 +151,23 @@ class WorkflowEngine:
             next_step.save(update_fields=['status'])
             approval_request.current_step = next_step.step_order
             approval_request.save(update_fields=['current_step', 'updated_at'])
-            return False # Not finished
+            # Notify next approver via email after commit
+            _captured_step = next_step
+            transaction.on_commit(lambda: email_service.send_step_notification(_captured_step))
+            return False  # Not finished
         else:
             # Final step reached
             if not can_transition(approval_request.status, ApprovalRequest.Status.APPROVED):
                 raise ValidationError("Invalid state transition to APPROVED.")
             approval_request.status = ApprovalRequest.Status.APPROVED
             approval_request.save(update_fields=['status', 'updated_at'])
-            return True # Finished
+            # Notify requester that request is fully approved
+            _captured_req = approval_request
+            transaction.on_commit(lambda: email_service.send_final_approved_notification(_captured_req))
+            return True  # Finished
 
     @staticmethod
-    def notify_external_system(approval_request):
+    def notify_external_system(approval_request, dlvdate=None, acted_step=None, approver=None):
         """
         Notify the external system about a status change.
         Supports WEBHOOK (HTTP POST) and DATABASE (Direct SQL Update).
@@ -115,12 +175,12 @@ class WorkflowEngine:
         module = approval_request.module
         
         if module.notification_strategy == 'WEBHOOK' and module.callback_url:
-            WorkflowEngine._notify_webhook(approval_request)
+            WorkflowEngine._notify_webhook(approval_request, dlvdate=dlvdate, acted_step=acted_step, approver=approver)
         elif module.notification_strategy == 'DATABASE' and module.db_type:
-            WorkflowEngine._notify_database(approval_request)
+            WorkflowEngine._notify_database(approval_request, dlvdate=dlvdate, acted_step=acted_step)
 
     @staticmethod
-    def _notify_webhook(approval_request):
+    def _notify_webhook(approval_request, dlvdate=None, acted_step=None, approver=None):
         """Send a notification to the source module's callback URL."""
         module = approval_request.module
         # Dynamic status mapping
@@ -130,6 +190,16 @@ class WorkflowEngine:
         
         external_status = module.status_mapping.get(status_key, approval_request.status)
 
+        approved_by_val = None
+        if isinstance(approver, str):
+            approved_by_val = approver
+        elif hasattr(approver, 'username'):
+            approved_by_val = approver.username
+        elif isinstance(approver, dict):
+            approved_by_val = approver.get('username') or approver.get('name') or str(approver)
+        elif approver is not None:
+            approved_by_val = str(approver)
+
         payload = {
             'request_id': approval_request.id,
             'reference_id': approval_request.reference_id,
@@ -138,21 +208,28 @@ class WorkflowEngine:
             'external_status': external_status,
             'current_step': approval_request.current_step,
             'updated_at': approval_request.updated_at.isoformat(),
+            'approved_by': approved_by_val,
         }
 
-        # Include details of the current step
-        current_step = approval_request.steps.filter(
+        if dlvdate:
+            payload['dlvdate'] = dlvdate
+
+        # Include details of the current or acted step
+        step_obj = acted_step or approval_request.steps.filter(
             step_order=approval_request.current_step
         ).first()
 
-        if current_step:
-            payload['step'] = {
-                'order': current_step.step_order,
-                'name': current_step.name,
-                'status': current_step.status,
-                'approver': current_step.assigned_to.username if current_step.assigned_to else None,
-                'comments': current_step.comments,
+        if step_obj:
+            step_dict = {
+                'order': step_obj.step_order,
+                'name': step_obj.name,
+                'status': step_obj.status,
+                'approver': step_obj.assigned_to.username if step_obj.assigned_to else None,
+                'comments': step_obj.comments,
             }
+            if dlvdate:
+                step_dict['dlvdate'] = dlvdate
+            payload['step'] = step_dict
 
         try:
             req = urllib.request.Request(
@@ -164,6 +241,10 @@ class WorkflowEngine:
             with urllib.request.urlopen(req, timeout=10) as response:
                 pass
         except Exception as e:
+            logging.getLogger(__name__).error(
+                "[Core.Engine] Failed to notify external system (WEBHOOK) for request %s: %s", 
+                approval_request.id, str(e), exc_info=True
+            )
             print(f"Failed to notify external system (WEBHOOK): {e}")
 
     @staticmethod
@@ -212,7 +293,201 @@ class WorkflowEngine:
             conn.commit()
             conn.close()
         except Exception as e:
+            logging.getLogger(__name__).error(
+                "[Core.Engine] Failed to notify external system (DATABASE) for request %s: %s", 
+                approval_request.id, str(e), exc_info=True
+            )
             print(f"Failed to notify external system (DATABASE): {e}")
+
+
+    @staticmethod
+    def get_org_approval_chain(requester, company_code=None):
+        """
+        Resolve the approval hierarchy chain for REQ_DEPT_HEAD based on the requester's Department
+        approvers (Approver 1 -> Approver 2 -> Approver 3).
+        Falls back to reports_to traversal if Department approvers are not configured.
+        Returns a list of dicts: [{'user': User, 'title': str, 'level_order': int, 'is_dept_head': bool}]
+        """
+        if not requester:
+            return []
+
+        # 1. Look up the requester's department
+        req_org = OrganizationStructure.objects.filter(user=requester).select_related('department', 'company').first()
+        dept = None
+        if req_org and req_org.department:
+            dept = req_org.department
+        elif hasattr(requester, 'department') and requester.department:
+            dept = Department.objects.filter(
+                Q(name=requester.department) | Q(code=requester.department)
+            ).first()
+
+        # 2. Check simplified department approvers (approver_1, approver_2, approver_3)
+        if dept and (dept.approver_1 or dept.approver_2 or dept.approver_3):
+            chain = []
+            candidates = [
+                (1, dept.approver_1, 'Approver 1'),
+                (2, dept.approver_2, 'Approver 2'),
+                (3, dept.approver_3, 'Approver 3'),
+            ]
+            active_levels = [lvl for lvl, usr, _ in candidates if usr]
+            highest_level = max(active_levels) if active_levels else 2
+
+            for lvl, app_user, label in candidates:
+                if not app_user:
+                    continue
+                # If requester is one of the approvers, skip this step so they don't approve their own request
+                if app_user.id == requester.id:
+                    continue
+                if any(link['user'].id == app_user.id for link in chain):
+                    continue
+
+                chain.append({
+                    'user': app_user,
+                    'title': f"{label}",
+                    'level_order': lvl,
+                    'is_dept_head': (lvl == highest_level or (lvl == 2 and not dept.approver_3)),
+                })
+
+            if chain:
+                return chain
+
+        # 3. Fallback: Traverse legacy reports_to hierarchy in OrganizationStructure
+        chain = []
+        visited = set()
+        current_user = requester
+
+        # Determine company filter
+        company = None
+        if company_code:
+            company = Company.objects.filter(code=company_code).first()
+        if not company and req_org and req_org.company:
+            company = req_org.company
+
+        while current_user and current_user.id not in visited:
+            visited.add(current_user.id)
+
+            qs = OrganizationStructure.objects.filter(user=current_user).select_related('reports_to', 'department', 'company')
+            if company:
+                qs = qs.filter(company=company)
+
+            node = qs.first()
+            if not node or not node.reports_to:
+                break
+
+            manager_user = node.reports_to
+            if manager_user.id in visited:
+                break
+
+            mgr_qs = OrganizationStructure.objects.filter(user=manager_user)
+            if company:
+                mgr_qs = mgr_qs.filter(company=company)
+            mgr_node = mgr_qs.first()
+
+            chain.append({
+                'user': manager_user,
+                'title': mgr_node.position_title if mgr_node else (manager_user.get_full_name() or manager_user.username),
+                'level_order': mgr_node.level_order if mgr_node else 1,
+                'is_dept_head': mgr_node.is_dept_head if mgr_node else False,
+            })
+
+            current_user = manager_user
+            if mgr_node and mgr_node.is_dept_head:
+                break
+
+        return chain
+
+    # @staticmethod
+    # def get_dept_approval_chain(department, company_code=None, requester=None):
+    #     """
+    #     Traverse the master OrganizationStructure table or Department approvers to resolve the approval hierarchy chain
+    #     for a specific department (e.g. Purchasing).
+    #     Returns a list of dicts: [{'user': User, 'title': str, 'level_order': int, 'is_dept_head': bool}]
+    #     """
+    #     if not department:
+    #         return []
+
+    #     # Check simplified department approvers
+    #     if department and (department.approver_1 or department.approver_2 or department.approver_3):
+    #         chain = []
+    #         candidates = [
+    #             (1, department.approver_1, 'Approver 1'),
+    #             (2, department.approver_2, 'Approver 2'),
+    #             (3, department.approver_3, 'Approver 3'),
+    #         ]
+    #         active_levels = [lvl for lvl, usr, _ in candidates if usr]
+    #         highest_level = max(active_levels) if active_levels else 2
+
+    #         for lvl, app_user, label in candidates:
+    #             if not app_user:
+    #                 continue
+    #             if requester and app_user.id == requester.id:
+    #                 continue
+    #             if any(link['user'].id == app_user.id for link in chain):
+    #                 continue
+
+    #             chain.append({
+    #                 'user': app_user,
+    #                 'title': f"{department.name} - ",
+    #                 'level_order': lvl,
+    #                 'is_dept_head': (lvl == highest_level or (lvl == 2 and not department.approver_3)),
+    #             })
+
+    #         if chain:
+    #             return chain
+
+    #     company = None
+    #     if company_code:
+    #         company = Company.objects.filter(code=company_code).first()
+    #     if not company and requester:
+    #         req_org = OrganizationStructure.objects.filter(user=requester).select_related('company').first()
+    #         if req_org and req_org.company:
+    #             company = req_org.company
+
+    #     # Find starting node in target department
+    #     qs = OrganizationStructure.objects.filter(department=department).select_related('user', 'reports_to', 'company')
+    #     if company:
+    #         qs = qs.filter(company=company)
+
+    #     start_node = qs.order_by('level_order').first()
+    #     if not start_node or not start_node.user:
+    #         return []
+
+    #     chain = []
+    #     visited = set()
+    #     current_user = start_node.user
+
+    #     # If requester is the starting node in department, skip requester to start from their manager
+    #     if requester and current_user.id == requester.id:
+    #         if start_node.reports_to:
+    #             current_user = start_node.reports_to
+    #         else:
+    #             return []
+
+
+    #     while current_user and current_user.id not in visited:
+    #         visited.add(current_user.id)
+
+    #         node_qs = OrganizationStructure.objects.filter(user=current_user).select_related('reports_to', 'department', 'company')
+    #         if company:
+    #             node_qs = node_qs.filter(company=company)
+    #         node = node_qs.first()
+
+    #         chain.append({
+    #             'user': current_user,
+    #             'title': node.position_title if node else (current_user.get_full_name() or current_user.username),
+    #             'level_order': node.level_order if node else 1,
+    #             'is_dept_head': node.is_dept_head if node else False,
+    #         })
+
+    #         if node and node.is_dept_head:
+    #             break
+
+    #         if not node or not node.reports_to:
+    #             break
+
+    #         current_user = node.reports_to
+
+    #     return chain
 
     @staticmethod
     @transaction.atomic
@@ -223,24 +498,6 @@ class WorkflowEngine:
         Submit a new approval request from any module.
         Creates the ApprovalRequest and generates all ApprovalStep instances
         based on the WorkflowDefinition.
-
-        Args:
-            module_code (str): Code identifying the source module.
-            workflow_id (int): ID of the WorkflowDefinition to use.
-            requester (User): The user submitting the request.
-            title (str): Brief title for the request.
-            payload (dict): JSON data from the source module.
-            description (str): Optional longer description.
-            priority (str): Priority level (LOW, MEDIUM, HIGH, URGENT).
-            reference_id (str): External reference ID.
-            division (str): Optional division/brand CODE (e.g., 'BRAND_A').
-            ip_address (str): IP address of the requester.
-
-        Returns:
-            ApprovalRequest: The created approval request.
-
-        Raises:
-            ValidationError: If module/workflow is invalid or inactive.
         """
         # Validate module
         try:
@@ -276,72 +533,167 @@ class WorkflowEngine:
             status=ApprovalRequest.Status.PENDING,
             current_step=1,
             priority=priority,
-            division=division_id, # Store the code string
+            division=division_id,
         )
+
+        current_step_order = 1
 
         # Create approval steps from definitions
         for step_def in step_defs:
+            # Check for REQ_DEPT_HEAD or PURCH_DEPT_HEAD to expand dynamic organization hierarchy chain
+            if step_def.approver_type in (WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD, WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD):
+                company_code = payload.get('company_code')
+                if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD:
+                    org_chain = WorkflowEngine.get_org_approval_chain(requester, company_code=company_code)
+                else:
+                    purch_dept = step_def.target_department or Department.objects.filter(
+                        Q(code__in=['DEPT_PURCHASING', 'PURCHASING', 'PROC', 'PURCH']) |
+                        Q(name__icontains='Purchasing') |
+                        Q(name__icontains='Procurement')
+                    ).first()
+                    org_chain = WorkflowEngine.get_dept_approval_chain(purch_dept, company_code=company_code, requester=requester) if purch_dept else []
+
+                if org_chain:
+                    for idx, link in enumerate(org_chain):
+                        step_status = ApprovalStep.StepStatus.WAITING if current_step_order == 1 else ApprovalStep.StepStatus.PENDING
+                        if step_def.approver_type == WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD:
+                            if link.get('is_dept_head'):
+                                req_inputs = []
+                            else:
+                                req_inputs = [i for i in (step_def.required_inputs or []) if (i.get('key') if isinstance(i, dict) else i) != 'po_number']
+                        elif step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD:
+                            if idx == 0:
+                                # Approver pertama dalam struktur organisasi yang memilih quotation
+                                req_inputs = step_def.required_inputs or []
+                            else:
+                                # Approver berikutnya (Dept Head, GM, dll.) tidak perlu memilih quotation lagi
+                                req_inputs = [
+                                    i for i in (step_def.required_inputs or [])
+                                    if (i.get('key') if isinstance(i, dict) else i) not in ('approval_quotation', 'quotation_selection', 'selected_quotation')
+                                ]
+                        else:
+                            req_inputs = step_def.required_inputs or []
+
+                        ApprovalStep.objects.create(
+                            request=approval_request,
+                            step_order=current_step_order,
+                            name=f"{step_def.name} - {link['title']}",
+                            approver_type=step_def.approver_type,
+                            assigned_to=link['user'],
+                            user_required=link['user'],
+                            required_inputs=req_inputs,
+                            allow_adhoc=(step_def.allow_adhoc if idx == len(org_chain) - 1 else False),
+                            adhoc_user=(step_def.adhoc_user if (step_def.allow_adhoc and idx == len(org_chain) - 1) else None),
+                            status=step_status,
+                        )
+                        current_step_order += 1
+                    continue
+                else:
+                    # Fallback to single Dept Head
+                    assignee = None
+                    if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD:
+                        req_org = OrganizationStructure.objects.filter(user=requester).select_related('department', 'department__dept_head').first()
+                        dept = req_org.department if req_org else None
+                        if not dept and hasattr(requester, 'department') and requester.department:
+                            dept = Department.objects.filter(Q(name=requester.department) | Q(code=requester.department)).first()
+                        if dept:
+                            assignee = dept.approver_2 or dept.approver_1 or dept.dept_head
+                        else:
+                            dept_node = OrganizationStructure.objects.filter(user__is_active=True, user__is_approver=True).select_related('user').first()
+                            if dept_node:
+                                assignee = dept_node.user
+                    else:
+                        purch_dept = step_def.target_department or Department.objects.filter(
+                            Q(code__in=['DEPT_PURCHASING', 'PURCHASING', 'PROC', 'PURCH']) |
+                            Q(name__icontains='Purchasing') |
+                            Q(name__icontains='Procurement')
+                        ).first()
+                        if purch_dept and purch_dept.dept_head:
+                            assignee = purch_dept.dept_head
+                        else:
+                            assignee = User.objects.filter(
+                                Q(org_positions__department__name__icontains='Purchasing') |
+                                Q(org_positions__department__name__icontains='Procurement') |
+                                Q(user_roles__role__code__icontains='PURCHASING') |
+                                Q(user_roles__role__code__icontains='PROCUREMENT'),
+                                is_active=True, is_approver=True
+                            ).distinct().first()
+
+                    if step_def.approver_type == WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD:
+                        req_inputs = []
+                    else:
+                        req_inputs = step_def.required_inputs or []
+
+                    step_status = ApprovalStep.StepStatus.WAITING if current_step_order == 1 else ApprovalStep.StepStatus.PENDING
+                    ApprovalStep.objects.create(
+                        request=approval_request,
+                        step_order=current_step_order,
+                        name=step_def.name,
+                        approver_type=step_def.approver_type,
+                        assigned_to=assignee,
+                        required_inputs=req_inputs,
+                        allow_adhoc=step_def.allow_adhoc,
+                        adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
+                        status=step_status,
+                    )
+                    current_step_order += 1
+                    continue
+
+            # Standard processing for non-REQ_DEPT_HEAD steps
             assignee = None
-            
-            # 1. Check if step uses Brand-Specific Approval
             if step_def.is_brand_conditional and step_def.master_workflow_criteria:
-                # Use the criteria to find the key in the payload
                 payload_key = step_def.master_workflow_criteria.key_param_json
                 master_code = payload.get(payload_key)
-                
                 if master_code:
                     try:
-                        # Find matching master data entry (Brand/Zone/etc.)
-                        condition = Brand.objects.get(
-                            code=master_code,
-                            master_workflow_condition=step_def.master_workflow_criteria
-                        )
-                        if condition.owner:
-                            assignee = condition.owner
+                        condition = Brand.objects.get(code=master_code, master_workflow_condition=step_def.master_workflow_criteria)
+                        if condition.owner: assignee = condition.owner
                     except Brand.DoesNotExist:
-                        raise ValidationError(f"Condition '{master_code}' not found for criteria '{step_def.master_workflow_criteria.name}'.")
-                else:
-                    raise ValidationError(f"Master workflow criteria value not found for key '{payload_key}'.")
-            
-            # 2. Fallback to standard logic if not brand-conditional or brand assignee not found
+                        pass
+
             if assignee is None:
-                if step_def.approver_type == WorkflowStepDefinition.ApproverType.USER:
-                    # Direct user assignment
+                if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR:
+                    assignee = requester
+                elif step_def.approver_type == WorkflowStepDefinition.ApproverType.USER:
                     assignee = step_def.user_required
+                elif step_def.approver_type == WorkflowStepDefinition.ApproverType.FINANCE_DEPT_HEAD:
+                    fin_dept = Department.objects.filter(Q(code='DEPT_FIN') | Q(name__icontains='Finance')).first()
+                    if fin_dept and fin_dept.dept_head:
+                        assignee = fin_dept.dept_head
+                    else:
+                        assignee = User.objects.filter(Q(org_positions__department__name__icontains='Finance') | Q(user_roles__role__code__icontains='FINANCE'), is_active=True, is_approver=True).distinct().first()
+                elif step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
+                    if step_def.target_department and step_def.role_required:
+                        assignee = User.objects.filter(org_positions__department=step_def.target_department, user_roles__role=step_def.role_required, is_active=True, is_approver=True).distinct().first()
                 else:
-                    # Role-based assignment: Auto-assign to first user with the required role and matching division
-                    assignee_qs = User.objects.filter(
-                        role=step_def.role_required, is_active=True, is_approver=True
-                    )
-                    
-                    if division_id:
-                        # User.division is a CharField, filter by the code string directly
-                        assignee_qs = assignee_qs.filter(division=division_id)
-                        
+                    assignee_qs = User.objects.filter(user_roles__role=step_def.role_required, is_active=True, is_approver=True)
+                    if division_id: assignee_qs = assignee_qs.filter(division=division_id)
                     assignee = assignee_qs.first()
 
             step_status = ApprovalStep.StepStatus.PENDING
-            
-            # 3. Check optional criteria
             if step_def.conditions:
                 if not WorkflowEngine._evaluate_conditions(payload, step_def.conditions):
                     step_status = ApprovalStep.StepStatus.ADDITIONAL
 
-            # Set first step to WAITING if not skipped
-            if step_def.step_order == 1 and step_status == ApprovalStep.StepStatus.PENDING:
+            if current_step_order == 1 and step_status == ApprovalStep.StepStatus.PENDING:
                 step_status = ApprovalStep.StepStatus.WAITING
 
             if step_status != ApprovalStep.StepStatus.ADDITIONAL:
                 ApprovalStep.objects.create(
                     request=approval_request,
-                    step_order=step_def.step_order,
+                    step_order=current_step_order,
                     name=step_def.name,
                     approver_type=step_def.approver_type,
                     assigned_to=assignee,
                     role_required=step_def.role_required,
-                    user_required=step_def.user_required,
+                    user_required=assignee if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR else step_def.user_required,
+                    target_department=step_def.target_department,
+                    required_inputs=step_def.required_inputs,
+                    allow_adhoc=step_def.allow_adhoc,
+                    adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
                     status=step_status,
                 )
+                current_step_order += 1
 
         # Transition to IN_PROGRESS since first step is activated
         # But wait, what if the first step was skipped?
@@ -381,11 +733,153 @@ class WorkflowEngine:
             payload_snapshot=payload,
         )
 
+        # Send email to the first approver (step 1 is already WAITING at this point)
+        first_waiting_step = approval_request.steps.filter(
+            status=ApprovalStep.StepStatus.WAITING
+        ).order_by('step_order').first()
+        if first_waiting_step:
+            _captured_step = first_waiting_step
+            transaction.on_commit(lambda: email_service.send_step_notification(_captured_step))
+
         return approval_request
 
     @staticmethod
+    def send_eorder_info_cc_notification(payload):
+        """
+        Send eOrder Information CC email notification for a given reference_id.
+        """
+        return transaction.on_commit(lambda: email_service.send_eorder_info_cc_notification(payload))
+        
+
+
+    @staticmethod
+    def _is_user_authorized_for_step(approver, current_step, approval_request):
+        """Check if an approver is authorized to take action on the given step."""
+        if approver.is_superuser:
+            return True
+        if current_step.assigned_to is not None:
+            return current_step.assigned_to == approver
+        if current_step.user_required is not None:
+            return current_step.user_required == approver
+        if current_step.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR:
+            if approval_request.requester == approver:
+                return True
+        elif current_step.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD:
+            req_dept = approval_request.requester.department
+            dept_obj = Department.objects.filter(Q(name=req_dept) | Q(code=req_dept)).first()
+            if dept_obj and approver in dept_obj.get_approvers():
+                return True
+            elif approver.department == req_dept and (approver.is_approver or approver.user_roles.filter(role__code__in=['MGR', 'DEPT_HEAD']).exists()):
+                return True
+            elif approver.headed_departments.filter(Q(code=req_dept) | Q(name=req_dept)).exists():
+                return True
+        elif current_step.approver_type == WorkflowStepDefinition.ApproverType.FINANCE_DEPT_HEAD:
+            if 'finance' in (approver.department or '').lower() or approver.user_roles.filter(role__code__icontains='FINANCE').exists():
+                return True
+        elif current_step.approver_type == WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD:
+            purch_dept = current_step.target_department or Department.objects.filter(
+                Q(code__in=['DEPT_PURCHASING', 'PURCHASING', 'PROC', 'PURCH']) |
+                Q(name__icontains='Purchasing') |
+                Q(name__icontains='Procurement')
+            ).first()
+            app_org = OrganizationStructure.objects.filter(user=approver).first()
+            app_dept_name = app_org.department.name if app_org and app_org.department else ''
+            if (purch_dept and app_org and app_org.department_id == purch_dept.id) or \
+               'purchasing' in app_dept_name.lower() or 'procurement' in app_dept_name.lower() or \
+               approver.user_roles.filter(Q(role__code__icontains='PURCHASING') | Q(role__code__icontains='PROCUREMENT')).exists():
+                return True
+        elif current_step.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
+            target_dept = current_step.target_department
+            if target_dept:
+                approver_dept_ids = approver.get_department_ids() if hasattr(approver, 'get_department_ids') else []
+                if (
+                    target_dept.id in approver_dept_ids or
+                    OrganizationStructure.objects.filter(user=approver, department=target_dept).exists() or
+                    approver.department_ref == target_dept or
+                    (approver.department and (
+                        approver.department.strip().lower() == target_dept.name.strip().lower() or
+                        approver.department.strip().lower() == (target_dept.code or '').strip().lower()
+                    )) or
+                    approver.user_roles.filter(
+                        Q(dept__iexact=target_dept.name) | Q(dept__iexact=target_dept.code)
+                    ).exists()
+                ):
+                    return True
+        elif current_step.role_required:
+            if approver.user_roles.filter(role=current_step.role_required).exists():
+                if not approval_request.division or approver.division == approval_request.division:
+                    return True
+                else:
+                    raise ValidationError(f"You are not authorized to approve requests for division '{approval_request.division}'.")
+
+        return False
+
+    @staticmethod
     @transaction.atomic
-    def approve_step(request_id, approver, comments='', ip_address=None):
+    def acquire_step_lock(request_id, user, ttl_seconds=120):
+        """
+        Acquire or renew a short-lived lease lock (default 120s) on the active WAITING step
+        so other team members (e.g. Purchasing Team) know who is currently viewing/processing it.
+
+        Returns:
+            tuple(bool, ApprovalStep | None): (acquired_by_user, active_step)
+        """
+        try:
+            approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
+        except ApprovalRequest.DoesNotExist:
+            raise ValidationError(f"Approval request {request_id} not found.")
+
+        if approval_request.status != ApprovalRequest.Status.IN_PROGRESS:
+            return False, None
+
+        current_step = ApprovalStep.objects.select_for_update().select_related('locked_by').filter(
+            request=approval_request,
+            step_order=approval_request.current_step,
+            status=ApprovalStep.StepStatus.WAITING,
+        ).first()
+        if not current_step:
+            return False, None
+
+        if not WorkflowEngine._is_user_authorized_for_step(user, current_step, approval_request):
+            return False, current_step
+
+        now = timezone.now()
+        if current_step.is_locked_by_other(user, now=now):
+            return False, current_step
+
+        if current_step.locked_by_id != user.id or not current_step.is_actively_locked(now=now):
+            current_step.locked_by = user
+            current_step.locked_at = now
+        current_step.lock_expires_at = now + timedelta(seconds=ttl_seconds)
+        current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
+        return True, current_step
+
+    @staticmethod
+    @transaction.atomic
+    def release_step_lock(request_id, user):
+        """
+        Release the lease lock on the active WAITING step if held by `user`.
+        """
+        try:
+            approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
+        except ApprovalRequest.DoesNotExist:
+            return None
+
+        current_step = ApprovalStep.objects.select_for_update().select_related('locked_by').filter(
+            request=approval_request,
+            step_order=approval_request.current_step,
+            status=ApprovalStep.StepStatus.WAITING,
+        ).first()
+        if current_step and current_step.locked_by_id == user.id:
+            current_step.locked_by = None
+            current_step.locked_at = None
+            current_step.lock_expires_at = None
+            current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
+        return current_step
+
+    @staticmethod
+    @transaction.atomic
+    def approve_step(request_id, approver, comments='', ip_address=None, dlvdate=None, step_data=None):
         """
         Approve the current step of an approval request.
         If this is the final step, the entire request is marked as APPROVED.
@@ -396,6 +890,8 @@ class WorkflowEngine:
             approver (User): User performing the approval.
             comments (str): Optional approval comments.
             ip_address (str): IP address of the approver.
+            dlvdate (str): Optional delivery date provided during approval.
+            step_data (dict): Optional metadata entered by approver (e.g., PO Number & Quotation).
 
         Returns:
             ApprovalRequest: The updated approval request.
@@ -415,7 +911,7 @@ class WorkflowEngine:
 
         # Get the current active step
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related('locked_by').get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -424,39 +920,80 @@ class WorkflowEngine:
             raise ValidationError("No active step found for this request.")
 
         # Verify the approver is authorized
-        is_authorized = False
-        
-        # 1. Check if user is specifically required/assigned
-        if current_step.user_required:
-            if current_step.user_required == approver:
-                is_authorized = True
-        elif current_step.assigned_to:
-            if current_step.assigned_to == approver:
-                is_authorized = True
-        
-        # 2. Check if user has the required role (unless specifically assigned to someone else)
-        if not is_authorized and current_step.role_required:
-            if approver.role == current_step.role_required:
-                # Role matches, now check division if necessary
-                if not approval_request.division or approver.division == approval_request.division:
-                    is_authorized = True
-                else:
-                    raise ValidationError(f"You are not authorized to approve requests for division '{approval_request.division}'.")
-
-        if not is_authorized:
+        if not WorkflowEngine._is_user_authorized_for_step(approver, current_step, approval_request):
             raise ValidationError("You are not authorized to approve this step.")
+
+        # Verify step is not actively locked by another user
+        if current_step.is_locked_by_other(approver):
+            locker_name = (
+                (current_step.locked_by.get_full_name() or current_step.locked_by.username)
+                if current_step.locked_by else "another user"
+            )
+            raise ValidationError(
+                f"This request is currently being opened/processed by {locker_name}. Please wait until completed."
+            )
+
+        # Validate required_inputs if defined for this step
+        next_step_mode = (step_data or {}).get('next_step_mode')
+        if current_step.required_inputs:
+            step_data = step_data or {}
+            missing_fields = []
+            for field in current_step.required_inputs:
+                field_key = field.get('key') if isinstance(field, dict) else field
+                if not step_data.get(field_key):
+                    field_label = field.get('label', field_key) if isinstance(field, dict) else field_key
+                    missing_fields.append(str(field_label))
+                if field_key in ('approval_quotation', 'selected_quotation') and (not comments or not comments.strip()):
+                    missing_fields.append('Remark')
+            if missing_fields:
+                raise ValidationError(f"The following required fields must be filled before approval: {', '.join(missing_fields)}")
+
+        acted_step = current_step
+
+        step_data = dict(step_data) if step_data else {}
+        use_adhoc = step_data.pop('use_adhoc', False)
+        adhoc_approver_id = step_data.pop('adhoc_approver_id', None)
+        adhoc_step_name = step_data.pop('adhoc_step_name', None)
+        adhoc_notes = step_data.pop('adhoc_notes', None)
+
+        adhoc_user = None
+        if use_adhoc or adhoc_approver_id:
+            if not current_step.allow_adhoc or current_step.is_adhoc:
+                raise ValidationError("This step does not allow adding an Ad-Hoc Approver.")
+            adhoc_user = current_step.adhoc_user
+            if not adhoc_user:
+                step_def_adhoc = approval_request.workflow.steps.filter(
+                    allow_adhoc=True, adhoc_user__isnull=False
+                ).select_related('adhoc_user').first()
+                if step_def_adhoc:
+                    adhoc_user = step_def_adhoc.adhoc_user
+            if not adhoc_user:
+                raise ValidationError("Ad-Hoc Approver user has not been configured in the Workflow Admin.")
+            if not adhoc_user.is_active:
+                raise ValidationError("The Ad-Hoc Approver configured in Workflow Admin is inactive.")
+
+        if dlvdate or step_data:
+            if not isinstance(approval_request.payload, dict):
+                approval_request.payload = {}
+            if dlvdate:
+                approval_request.payload['dlvdate'] = dlvdate
+            if step_data:
+                approval_request.payload.update(step_data)
+            approval_request.save(update_fields=['payload', 'updated_at'])
 
         # Approve the current step
         current_step.status = ApprovalStep.StepStatus.APPROVED
         current_step.assigned_to = approver
         current_step.comments = comments
+        if step_data:
+            current_step.step_data = step_data
         current_step.acted_at = timezone.now()
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
         current_step.save()
 
-        # Activate the next step using the new helper
-        WorkflowEngine._activate_next_step(approval_request)
-
-        # Create audit log
+        # Create audit log for approval
         AuditLog.objects.create(
             request=approval_request,
             step=current_step,
@@ -467,8 +1004,84 @@ class WorkflowEngine:
             payload_snapshot=approval_request.payload,
         )
 
+        # Optional 1-level Ad-Hoc step insertion
+        if adhoc_user:
+            adhoc_step = WorkflowEngine._insert_adhoc_step(
+                approval_request=approval_request,
+                after_step=current_step,
+                adhoc_user=adhoc_user,
+                created_by=approver,
+                step_name=adhoc_step_name,
+                notes=adhoc_notes or '',
+            )
+            AuditLog.objects.create(
+                request=approval_request,
+                step=adhoc_step,
+                actor=approver,
+                action=AuditLog.Action.ADHOC_ADDED,
+                details=(
+                    f"Ad-Hoc Approval ({adhoc_step.name}) added at Step {adhoc_step.step_order} "
+                    f"for {adhoc_user.get_full_name() or adhoc_user.username}."
+                    f"{f' Notes: {adhoc_notes}' if adhoc_notes else ''}"
+                ),
+                ip_address=ip_address,
+                payload_snapshot=approval_request.payload,
+            )
+
+        # Handle next_step_mode routing (e.g. Purchasing Approval skips Quotation Approval 1 & 2)
+        if next_step_mode == 'PURCHASING_APPROVAL':
+            purch_head_step = ApprovalStep.objects.filter(
+                request=approval_request,
+                step_order__gt=current_step.step_order,
+                approver_type=WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD,
+            ).order_by('step_order').first()
+
+            if purch_head_step:
+                steps_to_skip = ApprovalStep.objects.filter(
+                    request=approval_request,
+                    step_order__gt=current_step.step_order,
+                    step_order__lt=purch_head_step.step_order,
+                ).exclude(status=ApprovalStep.StepStatus.SKIPPED)
+            else:
+                candidate_steps = ApprovalStep.objects.filter(
+                    request=approval_request,
+                    step_order__gt=current_step.step_order,
+                ).exclude(status=ApprovalStep.StepStatus.SKIPPED)
+                skip_ids = []
+                for cand in candidate_steps:
+                    req_keys = {
+                        (i.get('key') if isinstance(i, dict) else i)
+                        for i in (cand.required_inputs or [])
+                    }
+                    if (
+                        cand.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD
+                        or bool(req_keys & {'approval_quotation', 'selected_quotation', 'quotation_selection'})
+                    ):
+                        skip_ids.append(cand.id)
+                steps_to_skip = ApprovalStep.objects.filter(id__in=skip_ids)
+
+            skipped_names = list(steps_to_skip.values_list('name', flat=True))
+            if skipped_names:
+                steps_to_skip.update(status=ApprovalStep.StepStatus.SKIPPED)
+                AuditLog.objects.create(
+                    request=approval_request,
+                    step=acted_step,
+                    actor=approver,
+                    action=AuditLog.Action.APPROVED,
+                    details=f"Next step set to Purchasing Approval; skipped: {', '.join(skipped_names)}.",
+                    ip_address=ip_address,
+                    payload_snapshot=approval_request.payload,
+                )
+
+        # Activate the next step using the new helper
+        WorkflowEngine._activate_next_step(approval_request)
+
         # Notify external system after commit
-        transaction.on_commit(lambda: WorkflowEngine.notify_external_system(approval_request))
+        _captured_dlvdate = dlvdate
+        _captured_step = acted_step
+        transaction.on_commit(lambda: WorkflowEngine.notify_external_system(
+            approval_request, dlvdate=_captured_dlvdate, acted_step=_captured_step, approver=approver
+        ))
 
         return approval_request
 
@@ -503,7 +1116,7 @@ class WorkflowEngine:
 
         # Get the current active step
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related('locked_by').get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -512,30 +1125,26 @@ class WorkflowEngine:
             raise ValidationError("No active step found for this request.")
 
         # Verify the approver is authorized
-        is_authorized = False
-        
-        if current_step.user_required:
-            if current_step.user_required == approver:
-                is_authorized = True
-        elif current_step.assigned_to:
-            if current_step.assigned_to == approver:
-                is_authorized = True
-        
-        if not is_authorized and current_step.role_required:
-            if approver.role == current_step.role_required:
-                if not approval_request.division or approver.division == approval_request.division:
-                    is_authorized = True
-                else:
-                    raise ValidationError(f"You are not authorized to reject requests for division '{approval_request.division}'.")
-
-        if not is_authorized:
+        if not WorkflowEngine._is_user_authorized_for_step(approver, current_step, approval_request):
             raise ValidationError("You are not authorized to reject this step.")
+
+        if current_step.is_locked_by_other(approver):
+            locker_name = (
+                (current_step.locked_by.get_full_name() or current_step.locked_by.username)
+                if current_step.locked_by else "another user"
+            )
+            raise ValidationError(
+                f"This request is currently being opened/processed by {locker_name}. Please wait until completed."
+            )
 
         # Reject the step
         current_step.status = ApprovalStep.StepStatus.REJECTED
         current_step.assigned_to = approver
         current_step.comments = comments
         current_step.acted_at = timezone.now()
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
         current_step.save()
 
         # Reject the entire request
@@ -564,7 +1173,16 @@ class WorkflowEngine:
         )
 
         # Notify external system after commit
-        transaction.on_commit(lambda: WorkflowEngine.notify_external_system(approval_request))
+        _captured_step = current_step
+        _captured_approver = approver
+        transaction.on_commit(lambda: WorkflowEngine.notify_external_system(
+            approval_request, acted_step=_captured_step, approver=_captured_approver
+        ))
+
+        # Notify requester about rejection via email
+        _captured_req = approval_request
+        _captured_step = current_step
+        transaction.on_commit(lambda: email_service.send_rejected_notification(_captured_req, _captured_step))
 
         return approval_request
 
@@ -572,24 +1190,37 @@ class WorkflowEngine:
     @transaction.atomic
     def delegate_step(request_id, current_user, new_assignee, comments='', ip_address=None):
         """
-        Delegate/reassign an approval step to another user.
-        Can be done by the current assignee or an admin.
+        Redirect/reassign the current active approval step to another user.
+        Restricted to Admin (superuser) only.
 
         Args:
             request_id (int): ID of the ApprovalRequest.
-            current_user (User): User performing the delegation.
-            new_assignee (User): User to whom the step is delegated.
-            comments (str): Optional reason for delegation.
+            current_user (User): Admin user performing the redirect.
+            new_assignee (User): User to whom the active step is redirected.
+            comments (str): Reason for redirecting the approval step.
             ip_address (str): IP address.
+
+        Returns:
+            ApprovalRequest: The updated approval request.
         """
+        if not current_user.is_superuser:
+            raise ValidationError("Only admin users are authorized to redirect approval steps.")
+
         try:
             approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
         except ApprovalRequest.DoesNotExist:
             raise ValidationError(f"Approval request {request_id} not found.")
 
+        if approval_request.status != ApprovalRequest.Status.IN_PROGRESS:
+            raise ValidationError(
+                f"Cannot redirect: request is in '{approval_request.status}' state."
+            )
+
         # Get the current active step
         try:
-            current_step = ApprovalStep.objects.get(
+            current_step = ApprovalStep.objects.select_related(
+                'assigned_to', 'user_required', 'target_department', 'role_required'
+            ).get(
                 request=approval_request,
                 step_order=approval_request.current_step,
                 status=ApprovalStep.StepStatus.WAITING,
@@ -597,42 +1228,269 @@ class WorkflowEngine:
         except ApprovalStep.DoesNotExist:
             raise ValidationError("No active step found for this request.")
 
-        # Authorization: Only current assignee or someone with the right role/id can delegate
-        is_authorized = current_user.is_staff
-        
-        if not is_authorized:
-            if current_step.user_required:
-                is_authorized = (current_step.user_required == current_user)
-            elif current_step.assigned_to:
-                is_authorized = (current_step.assigned_to == current_user)
-            
-            if not is_authorized and current_step.role_required:
-                is_authorized = (current_user.role == current_step.role_required)
+        if not new_assignee.is_active:
+            raise ValidationError(f"User '{new_assignee.username}' is not active.")
 
-        if not is_authorized:
-            raise ValidationError("You are not authorized to delegate this step.")
+        if current_step.assigned_to_id == new_assignee.id:
+            raise ValidationError("Selected user is already the current approver for this step.")
 
-        # Validate new assignee has the required role (if role-based)
-        if current_step.role_required and not current_step.user_required:
-            if new_assignee.role != current_step.role_required:
-                raise ValidationError(f"User '{new_assignee.username}' does not have the required role.")
+        if current_step.assigned_to:
+            old_assignee_label = current_step.assigned_to.get_full_name() or current_step.assigned_to.username
+        elif current_step.user_required:
+            old_assignee_label = current_step.user_required.get_full_name() or current_step.user_required.username
+        elif current_step.target_department:
+            old_assignee_label = f"{current_step.target_department.name} Team"
+        elif current_step.role_required:
+            old_assignee_label = f"Role {current_step.role_required.name}"
+        else:
+            old_assignee_label = "Unassigned"
 
-        old_assignee = current_step.assigned_to
+        new_assignee_label = new_assignee.get_full_name() or new_assignee.username
+
         current_step.assigned_to = new_assignee
-        current_step.save(update_fields=['assigned_to'])
+        current_step.user_required = new_assignee
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
+        current_step.save(update_fields=[
+            'assigned_to', 'user_required', 'locked_by', 'locked_at', 'lock_expires_at'
+        ])
 
-        # Audit log
+        reason_str = f" Reason: {comments.strip()}" if comments and comments.strip() else ""
         AuditLog.objects.create(
             request=approval_request,
             step=current_step,
             actor=current_user,
             action=AuditLog.Action.REASSIGNED,
-            details=f"Step {current_step.step_order} reassigned from {old_assignee} to {new_assignee}. Reason: {comments}".strip(),
+            details=(
+                f"Step {current_step.step_order} ({current_step.name}) redirected from "
+                f"{old_assignee_label} to {new_assignee_label}.{reason_str}"
+            ).strip(),
             ip_address=ip_address,
             payload_snapshot=approval_request.payload,
         )
 
+        _captured_step = current_step
+        transaction.on_commit(lambda: email_service.send_step_notification(_captured_step))
+
         return approval_request
+
+    @staticmethod
+    @transaction.atomic
+    def revise_step(request_id, approver, comments='', ip_address=None):
+        """
+        Revise the workflow from the current active step back to the upload quotation step.
+        Applicable when a request is IN_PROGRESS and current step is after the quotation upload step
+        (e.g., Approval 1, Approval 2, or Purchasing Team).
+        Steps between quotation upload and current step are reset to PENDING.
+        Target quotation upload step is set to WAITING.
+        Activity log (AuditLog) records the revision.
+
+        Args:
+            request_id (int): ID of the ApprovalRequest.
+            approver (User): User requesting the revision (must be authorized for current step).
+            comments (str): Reason for revision (required).
+            ip_address (str): IP address.
+
+        Returns:
+            ApprovalRequest: The updated approval request.
+        """
+        try:
+            approval_request = ApprovalRequest.objects.select_for_update().get(id=request_id)
+        except ApprovalRequest.DoesNotExist:
+            raise ValidationError(f"Approval request {request_id} not found.")
+
+        if approval_request.status != ApprovalRequest.Status.IN_PROGRESS:
+            raise ValidationError(
+                f"Cannot revise: request is in '{approval_request.status}' state."
+            )
+
+        try:
+            current_step = ApprovalStep.objects.select_related('locked_by').get(
+                request=approval_request,
+                step_order=approval_request.current_step,
+                status=ApprovalStep.StepStatus.WAITING,
+            )
+        except ApprovalStep.DoesNotExist:
+            raise ValidationError("No active step found for this request.")
+
+        if not WorkflowEngine._is_user_authorized_for_step(approver, current_step, approval_request):
+            raise ValidationError("You are not authorized to revise this step.")
+
+        if current_step.is_locked_by_other(approver):
+            locker_name = (
+                (current_step.locked_by.get_full_name() or current_step.locked_by.username)
+                if current_step.locked_by else "another user"
+            )
+            raise ValidationError(
+                f"This request is currently being opened/processed by {locker_name}. Please wait until completed."
+            )
+
+        if not comments or not comments.strip():
+            raise ValidationError("Revision reason is required.")
+
+        current_step.locked_by = None
+        current_step.locked_at = None
+        current_step.lock_expires_at = None
+        current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
+
+        # Find preceding quotation upload step (required_inputs contains 'quotation')
+        quotation_step = None
+        for prev_step in approval_request.steps.filter(step_order__lt=current_step.step_order).order_by('-step_order'):
+            req_inputs = prev_step.required_inputs or []
+            keys = [(k.get('key') if isinstance(k, dict) else k) for k in req_inputs]
+            if 'quotation' in keys:
+                quotation_step = prev_step
+                break
+
+        if quotation_step:
+            # === ALUR A: Revisi Quotation (Setelah Upload Quotation) ===
+            rev_step_order = current_step.step_order
+            rev_step_name = current_step.name
+            audit_step_ref = None if current_step.is_adhoc else current_step
+
+            # Record comments on current step before resetting
+            current_step.comments = comments.strip()
+            current_step.save(update_fields=['comments'])
+
+            # Reset intermediate and current steps back to PENDING
+            steps_to_reset = approval_request.steps.filter(
+                step_order__gt=quotation_step.step_order,
+                step_order__lte=current_step.step_order,
+                is_adhoc=False,
+            )
+            for s in steps_to_reset:
+                s.status = ApprovalStep.StepStatus.PENDING
+                s.acted_at = None
+                if s.step_data and isinstance(s.step_data, dict):
+                    s.step_data.pop('approval_quotation', None)
+                    s.save(update_fields=['status', 'acted_at', 'step_data'])
+                else:
+                    s.save(update_fields=['status', 'acted_at'])
+
+            # Ensure all subsequent steps remain PENDING
+            approval_request.steps.filter(
+                step_order__gt=current_step.step_order,
+                is_adhoc=False,
+            ).exclude(
+                status=ApprovalStep.StepStatus.SKIPPED
+            ).update(
+                status=ApprovalStep.StepStatus.PENDING,
+                acted_at=None
+            )
+
+            # Remove any dynamically added ad-hoc steps and re-index remaining steps
+            WorkflowEngine._remove_adhoc_steps(approval_request)
+            quotation_step.refresh_from_db()
+
+            # Set quotation upload step to WAITING
+            quotation_step.status = ApprovalStep.StepStatus.WAITING
+            quotation_step.acted_at = None
+            quotation_step.save(update_fields=['status', 'acted_at'])
+
+            # Update approval_request current_step and payload
+            approval_request.current_step = quotation_step.step_order
+            if isinstance(approval_request.payload, dict) and 'approval_quotation' in approval_request.payload:
+                approval_request.payload.pop('approval_quotation', None)
+                approval_request.save(update_fields=['current_step', 'payload', 'updated_at'])
+            else:
+                approval_request.save(update_fields=['current_step', 'updated_at'])
+
+            # Create AuditLog entry
+            log_details = f"Step {rev_step_order} ({rev_step_name}) revised by {approver.get_full_name() or approver.username} back to Step {quotation_step.step_order} ({quotation_step.name}). Reason: {comments.strip()}"
+            AuditLog.objects.create(
+                request=approval_request,
+                step=audit_step_ref,
+                actor=approver,
+                action=AuditLog.Action.REVISED,
+                details=log_details,
+                ip_address=ip_address,
+                payload_snapshot=approval_request.payload,
+            )
+
+            # Notify external system and email
+            _captured_current_step = audit_step_ref or quotation_step
+            _captured_target_step = quotation_step
+            _captured_approver = approver
+            transaction.on_commit(lambda: WorkflowEngine.notify_external_system(
+                approval_request, acted_step=_captured_current_step, approver=_captured_approver
+            ))
+            transaction.on_commit(lambda: email_service.send_step_notification(_captured_target_step))
+
+            return approval_request
+
+        else:
+            # === ALUR B: Revisi PR Form (Sebelum / Pada Saat Upload Quotation) ===
+            rev_step_order = current_step.step_order
+            rev_step_name = current_step.name
+            audit_step_ref = None if current_step.is_adhoc else current_step
+
+            current_step.comments = comments.strip()
+            current_step.save(update_fields=['comments'])
+
+            # Find linked PRNonTrade
+            pr = None
+            if hasattr(approval_request, 'pr_non_trade_headers'):
+                pr = approval_request.pr_non_trade_headers.first()
+            if not pr and approval_request.reference_id:
+                from core.models import PRNonTrade
+                pr = PRNonTrade.objects.filter(transaction_id=approval_request.reference_id).first()
+
+            if pr:
+                pr.status = 'REVISE'
+                pr.save(update_fields=['status', 'updated_at'])
+
+            # Remove any dynamically added ad-hoc steps and re-index remaining steps
+            WorkflowEngine._remove_adhoc_steps(approval_request)
+
+            # Reset steps: all steps become PENDING
+            for s in approval_request.steps.all().exclude(status=ApprovalStep.StepStatus.SKIPPED):
+                s.status = ApprovalStep.StepStatus.PENDING
+                s.acted_at = None
+                if s.step_data and isinstance(s.step_data, dict):
+                    s.step_data.pop('approval_quotation', None)
+                    s.save(update_fields=['status', 'acted_at', 'step_data'])
+                else:
+                    s.save(update_fields=['status', 'acted_at'])
+
+            # Set approval request status to REVISED, reset current_step to 1
+            approval_request.status = ApprovalRequest.Status.REVISED
+            approval_request.current_step = 1
+            if isinstance(approval_request.payload, dict) and 'approval_quotation' in approval_request.payload:
+                approval_request.payload.pop('approval_quotation', None)
+                approval_request.save(update_fields=['status', 'current_step', 'payload', 'updated_at'])
+            else:
+                approval_request.save(update_fields=['status', 'current_step', 'updated_at'])
+
+            # Create AuditLog entry
+            requester_name = approval_request.requester.get_full_name() or approval_request.requester.username
+            log_details = (
+                f"Step {rev_step_order} ({rev_step_name}) revised by "
+                f"{approver.get_full_name() or approver.username}. Reason: {comments.strip()}. "
+                f"PR Form status changed to REVISE to be re-edited by requester ({requester_name})."
+            )
+            AuditLog.objects.create(
+                request=approval_request,
+                step=audit_step_ref,
+                actor=approver,
+                action=AuditLog.Action.REVISED,
+                details=log_details,
+                ip_address=ip_address,
+                payload_snapshot=approval_request.payload,
+            )
+
+            # Send email notification to requester
+            _captured_current_step = current_step
+            _captured_approver = approver
+            _captured_comments = comments.strip()
+            transaction.on_commit(lambda: WorkflowEngine.notify_external_system(
+                approval_request, acted_step=_captured_current_step, approver=_captured_approver
+            ))
+            transaction.on_commit(lambda: email_service.send_revised_to_requester_notification(
+                approval_request, _captured_current_step, revisor=_captured_approver, comments=_captured_comments
+            ))
+
+            return approval_request
 
     @staticmethod
     @transaction.atomic
@@ -658,11 +1516,18 @@ class WorkflowEngine:
         except ApprovalRequest.DoesNotExist:
             raise ValidationError(f"Approval request {request_id} not found.")
 
-        if approval_request.status != ApprovalRequest.Status.REJECTED:
-            raise ValidationError("Only rejected requests can be revised.")
+        if approval_request.status not in (ApprovalRequest.Status.REJECTED, ApprovalRequest.Status.REVISED):
+            raise ValidationError("Only rejected or revised requests can be revised.")
 
         if approval_request.requester != requester:
             raise ValidationError("Only the original requester can revise this request.")
+
+        # Update linked PRNonTrade status if exists
+        if hasattr(approval_request, 'pr_non_trade_headers') and approval_request.pr_non_trade_headers.exists():
+            approval_request.pr_non_trade_headers.update(status='SUBMITTED')
+        elif approval_request.reference_id:
+            from core.models import PRNonTrade
+            PRNonTrade.objects.filter(transaction_id=approval_request.reference_id).update(status='SUBMITTED')
 
         # Update payload if provided
         if updated_payload:
@@ -671,6 +1536,9 @@ class WorkflowEngine:
         # Transition: REJECTED → REVISED → PENDING
         approval_request.status = ApprovalRequest.Status.REVISED
         approval_request.save(update_fields=['status', 'payload', 'updated_at'])
+
+        # Remove any dynamically added ad-hoc steps and re-index remaining steps
+        WorkflowEngine._remove_adhoc_steps(approval_request)
 
         # Reset all steps and re-evaluate conditions
         step_definitions = {

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, ArrowUp, ArrowDown, Save, X } from 'lucide-react';
+import { Plus, Trash2, ArrowUp, ArrowDown, Save, X, Tag, XCircle, Search, Loader2, User as UserIcon } from 'lucide-react';
 import api from '@/services/api';
 import { Card } from '@/components/atoms/Card';
 import { Button } from '@/components/atoms/Button';
@@ -9,16 +9,297 @@ import { Select } from '@/components/atoms/Select';
 import { Textarea } from '@/components/atoms/Textarea';
 import { CriteriaRuleBuilder } from '@/components/molecules/CriteriaRuleBuilder';
 
+/** Komponen pencarian user berdasarkan keyword tanpa pre-load data di awal */
+const UserSearchSelect: React.FC<{
+    label: string;
+    value?: number | null;
+    selectedName?: string | null;
+    onChange: (userId: number | null, userName: string) => void;
+    placeholder?: string;
+    required?: boolean;
+}> = ({ label, value, selectedName, onChange, placeholder = 'Cari nama / username...', required = false }) => {
+    const [keyword, setKeyword] = useState('');
+    const [debouncedKeyword, setDebouncedKeyword] = useState('');
+    const [isOpen, setIsOpen] = useState(false);
+    const [localLabel, setLocalLabel] = useState<string>('');
+    const containerRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedKeyword(keyword.trim());
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [keyword]);
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const { data: searchData, isFetching } = useQuery<any>({
+        queryKey: ['admin-users-keyword', debouncedKeyword],
+        queryFn: () => api.get(`/admin/users?search=${encodeURIComponent(debouncedKeyword)}`),
+        enabled: isOpen && debouncedKeyword.length > 0,
+    });
+
+    const results = (searchData as any)?.results || (Array.isArray(searchData) ? searchData : []);
+    const displayLabel = selectedName || localLabel || (value ? `User #${value}` : '');
+
+    return (
+        <div ref={containerRef} className="w-full space-y-1.5 relative">
+            <label className="text-sm font-medium text-slate-700 block">
+                {label} {required && <span className="text-red-500">*</span>}
+            </label>
+
+            {value && !isOpen ? (
+                <div className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setIsOpen(true);
+                            setTimeout(() => inputRef.current?.focus(), 0);
+                        }}
+                        className="flex items-center gap-2 text-left flex-1 truncate text-slate-800 font-medium hover:text-blue-600"
+                        title="Klik untuk mengganti user"
+                    >
+                        <UserIcon size={14} className="text-slate-400 shrink-0" />
+                        <span className="truncate">{displayLabel}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setLocalLabel('');
+                            setKeyword('');
+                            onChange(null, '');
+                        }}
+                        className="ml-2 text-slate-400 hover:text-red-500 transition-colors"
+                        title="Hapus pilihan"
+                    >
+                        <X size={14} />
+                    </button>
+                </div>
+            ) : (
+                <div className="relative">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <input
+                        ref={inputRef}
+                        type="text"
+                        value={keyword}
+                        onFocus={() => setIsOpen(true)}
+                        onChange={(e) => {
+                            setKeyword(e.target.value);
+                            setIsOpen(true);
+                        }}
+                        placeholder={value ? displayLabel : placeholder}
+                        className="flex h-10 w-full rounded-md border border-slate-200 bg-white pl-9 pr-8 py-2 text-sm ring-offset-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 transition-all"
+                    />
+                    {isFetching ? (
+                        <Loader2 size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 animate-spin text-blue-500" />
+                    ) : (keyword || value) ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (keyword) {
+                                    setKeyword('');
+                                } else {
+                                    setIsOpen(false);
+                                }
+                            }}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                            <X size={14} />
+                        </button>
+                    ) : null}
+                </div>
+            )}
+
+            {required && (
+                <input
+                    type="text"
+                    value={value || ''}
+                    onChange={() => {}}
+                    required
+                    tabIndex={-1}
+                    className="sr-only"
+                />
+            )}
+
+            {isOpen && keyword.trim().length > 0 && (
+                <div className="absolute z-50 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg max-h-56 overflow-y-auto">
+                    {isFetching ? (
+                        <div className="flex items-center gap-2 px-3 py-3 text-xs text-slate-500">
+                            <Loader2 size={14} className="animate-spin text-blue-500" />
+                            Mencari user...
+                        </div>
+                    ) : results.length === 0 ? (
+                        <div className="px-3 py-3 text-xs text-slate-400 italic">
+                            Tidak ada user ditemukan untuk "{keyword}"
+                        </div>
+                    ) : (
+                        results.map((u: any) => {
+                            const fullName = `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username;
+                            return (
+                                <button
+                                    key={u.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setLocalLabel(fullName);
+                                        onChange(u.id, fullName);
+                                        setKeyword('');
+                                        setIsOpen(false);
+                                    }}
+                                    className="w-full text-left px-3 py-2 text-xs hover:bg-blue-50 transition-colors border-b border-slate-50 last:border-b-0 flex flex-col"
+                                >
+                                    <span className="font-bold text-slate-800">{fullName}</span>
+                                    <span className="text-[11px] text-slate-400">
+                                        @{u.username}{u.department ? ` • ${u.department}` : ''}
+                                    </span>
+                                </button>
+                            );
+                        })
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};
+
+/** Preset pilihan required_inputs yang umum digunakan */
+const PRESET_REQUIRED_INPUTS: { key: string; label: string }[] = [
+    { key: 'pr_number', label: 'PR Number' },
+    { key: 'quotation', label: 'Quotation (Upload File)' },
+    { key: 'approval_quotation', label: 'Approval Quotation (Pilih Penawaran)' },
+    { key: 'delivery_date', label: 'Delivery Date' },
+    { key: 'invoice_number', label: 'Invoice Number' },
+    { key: 'receipt_number', label: 'Receipt Number' },
+    { key: 'budget_code', label: 'Budget Code' },
+];
+
+/** Editor tag untuk required_inputs */
+const RequiredInputsEditor: React.FC<{
+    value: string[];
+    onChange: (val: string[]) => void;
+}> = ({ value, onChange }) => {
+    const [customKey, setCustomKey] = useState('');
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const toggle = (key: string) => {
+        if (value.includes(key)) {
+            onChange(value.filter((k) => k !== key));
+        } else {
+            onChange([...value, key]);
+        }
+    };
+
+    const addCustom = () => {
+        const trimmed = customKey.trim().replace(/\s+/g, '_').toLowerCase();
+        if (trimmed && !value.includes(trimmed)) {
+            onChange([...value, trimmed]);
+        }
+        setCustomKey('');
+        inputRef.current?.focus();
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addCustom();
+        }
+    };
+
+    const isPreset = (key: string) => PRESET_REQUIRED_INPUTS.some((p) => p.key === key);
+    const customTags = value.filter((k) => !isPreset(k));
+
+    return (
+        <div className="space-y-3">
+            {/* Preset checkboxes */}
+            <div className="flex flex-wrap gap-2">
+                {PRESET_REQUIRED_INPUTS.map((preset) => {
+                    const checked = value.includes(preset.key);
+                    return (
+                        <button
+                            key={preset.key}
+                            type="button"
+                            onClick={() => toggle(preset.key)}
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${checked
+                                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                    : 'bg-white text-slate-600 border-slate-300 hover:border-blue-400 hover:text-blue-600'
+                                }`}
+                        >
+                            {checked ? <XCircle size={12} /> : <Plus size={12} />}
+                            {preset.label}
+                        </button>
+                    );
+                })}
+            </div>
+
+            {/* Custom tags yang sudah ditambahkan */}
+            {customTags.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                    {customTags.map((key) => (
+                        <span
+                            key={key}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300"
+                        >
+                            <Tag size={11} />
+                            {key}
+                            <button
+                                type="button"
+                                onClick={() => onChange(value.filter((k) => k !== key))}
+                                className="ml-0.5 text-amber-600 hover:text-amber-900"
+                            >
+                                <X size={11} />
+                            </button>
+                        </span>
+                    ))}
+                </div>
+            )}
+
+            {/* Input custom key */}
+            <div className="flex gap-2">
+                <input
+                    ref={inputRef}
+                    type="text"
+                    value={customKey}
+                    onChange={(e) => setCustomKey(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Tambah custom key (contoh: approval_note)"
+                    className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+                />
+                <button
+                    type="button"
+                    onClick={addCustom}
+                    disabled={!customKey.trim()}
+                    className="px-3 py-1.5 text-xs bg-slate-800 text-white rounded-lg hover:bg-slate-700 disabled:opacity-40 transition-colors"
+                >
+                    Add
+                </button>
+            </div>
+        </div>
+    );
+};
+
 interface Step {
     id?: number;
     name: string;
     step_order: number;
-    approver_type: 'ROLE' | 'USER';
+    approver_type: 'ROLE' | 'USER' | 'REQ_DEPT_HEAD' | 'FINANCE_DEPT_HEAD' | 'PURCH_DEPT_HEAD' | 'TARGET_DEPT_ROLE' | 'REQUESTOR';
     role_required?: number | null;
     user_required?: number | null;
+    target_department?: number | null;
+    required_inputs?: string[];
     is_brand_conditional: boolean;
     master_workflow_criteria?: number | null;
     is_optional: boolean;
+    allow_adhoc?: boolean;
+    adhoc_user?: number | null;
+    adhoc_user_name?: string;
     conditions: any[];
     role_name?: string;
     user_name?: string;
@@ -54,11 +335,6 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
     const { data: roles } = useQuery<any>({
         queryKey: ['admin-roles'],
         queryFn: () => api.get('/admin/roles'),
-    });
-
-    const { data: users } = useQuery<any>({
-        queryKey: ['admin-users'],
-        queryFn: () => api.get('/admin/users?is_approver=true'),
     });
 
     const mutation = useMutation({
@@ -150,12 +426,14 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
         });
     };
 
+    const { data: departments } = useQuery<any>({
+        queryKey: ['admin-departments'],
+        queryFn: () => api.get('/admin/departments'),
+    });
+
     const moduleOptions = ((modules as any)?.results || []).map((m: any) => ({ value: m.id, label: m.name }));
     const roleOptions = ((roles as any)?.results || []).map((r: any) => ({ value: r.id, label: r.name }));
-    const userOptions = ((users as any)?.results || []).map((u: any) => ({
-        value: u.id,
-        label: `${u.first_name} ${u.last_name}`.trim() || u.username
-    }));
+    const departmentOptions = ((departments as any)?.results || []).map((d: any) => ({ value: d.id, label: d.name }));
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6 animate-in zoom-in-95 duration-300">
@@ -179,7 +457,7 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
                     <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 pb-2">Basic Information</h3>
                     <Input
                         label="Workflow Name"
-                        placeholder="e.g. Purchase Approval"
+                        placeholder="e.g. Purchase Order Approval"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         required
@@ -250,7 +528,7 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
                                         <div className="md:col-span-1">
                                             <Input
                                                 label="Step Name"
-                                                placeholder="e.g. Supervisor Review"
+                                                placeholder="e.g. Dept Head Review"
                                                 value={step.name}
                                                 onChange={(e) => handleStepChange(index, { name: e.target.value })}
                                                 required
@@ -260,19 +538,32 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
                                             <Select
                                                 label="Approver Type"
                                                 options={[
-                                                    { value: 'ROLE', label: 'Role-based' },
-                                                    { value: 'USER', label: 'Specific User' }
+                                                    { value: 'REQ_DEPT_HEAD', label: 'Department Approval' },
+                                                    { value: 'PURCH_DEPT_HEAD', label: 'Purchasing Approval' },
+                                                    { value: 'TARGET_DEPT_ROLE', label: 'Target Dept Role' },
+                                                    { value: 'ROLE', label: 'Role-based (Global)' },
+                                                    { value: 'USER', label: 'Specific User' },
+                                                    { value: 'REQUESTOR', label: 'Requestor (Assign Back)' }
                                                 ]}
                                                 value={step.approver_type}
                                                 onChange={(e) => {
-                                                    const type = e.target.value as 'ROLE' | 'USER';
+                                                    const type = e.target.value as any;
                                                     const updates: Partial<Step> = { approver_type: type };
                                                     if (type === 'ROLE') {
                                                         updates.role_required = (roles as any)?.results?.[0]?.id || null;
                                                         updates.user_required = null;
-                                                    } else {
-                                                        updates.user_required = (users as any)?.results?.[0]?.id || null;
+                                                        updates.target_department = null;
+                                                    } else if (type === 'USER') {
+                                                        updates.user_required = null;
+                                                        updates.user_name = '';
                                                         updates.role_required = null;
+                                                        updates.target_department = null;
+                                                    } else if (type === 'REQUESTOR') {
+                                                        updates.role_required = null;
+                                                        updates.user_required = null;
+                                                        updates.target_department = null;
+                                                    } else if (type === 'FINANCE_DEPT_HEAD') {
+                                                        updates.required_inputs = ['po_number', 'quotation'];
                                                     }
                                                     handleStepChange(index, updates);
                                                 }}
@@ -288,15 +579,37 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
                                                     onChange={(e) => handleStepChange(index, { role_required: parseInt(e.target.value) })}
                                                     required
                                                 />
-                                            ) : (
-                                                <Select
+                                            ) : step.approver_type === 'USER' ? (
+                                                <UserSearchSelect
                                                     label="User Required"
-                                                    options={userOptions}
-                                                    value={step.user_required || ''}
-                                                    onChange={(e) => handleStepChange(index, { user_required: parseInt(e.target.value) })}
+                                                    value={step.user_required}
+                                                    selectedName={step.user_name}
+                                                    onChange={(userId, userName) =>
+                                                        handleStepChange(index, {
+                                                            user_required: userId,
+                                                            user_name: userName,
+                                                        })
+                                                    }
+                                                    placeholder="Cari nama / username..."
                                                     required
                                                 />
-                                            )}
+                                            ) : step.approver_type === 'TARGET_DEPT_ROLE' ? (
+                                                <div className="w-full space-y-2">
+                                                    <Select
+                                                        label="Target Department"
+                                                        options={departmentOptions}
+                                                        value={step.target_department || ''}
+                                                        onChange={(e) => handleStepChange(index, { target_department: parseInt(e.target.value) })}
+                                                        required
+                                                    />
+                                                </div>
+                                            ) : step.approver_type === 'REQUESTOR' ? (
+                                                <div className="w-full text-xs text-slate-500 italic pb-2 flex items-center h-10">
+                                                    Assigned back to requestor
+                                                </div>
+                                            ) :
+                                                ''
+                                            }
                                             <button
                                                 type="button"
                                                 onClick={() => handleRemoveStep(index)}
@@ -317,7 +630,7 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
                                                 className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                             />
                                             <label htmlFor={`brand-cond-${index}`} className="text-xs font-bold text-slate-700 select-none">
-                                                Gunakan Kondisi?
+                                                Use Conditions?
                                             </label>
                                         </div>
                                         {step.is_brand_conditional && (
@@ -332,18 +645,74 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
                                         )}
                                     </div>
 
-                                    <div className="flex items-center gap-6 mt-4 pt-3 border-t border-slate-50">
-                                        <div className='flex items-center gap-2'>
-                                            <input
-                                                type="checkbox"
-                                                id={`optional-${index}`}
-                                                checked={step.is_optional}
-                                                onChange={(e) => handleStepChange(index, { is_optional: e.target.checked })}
-                                                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                            />
-                                            <label htmlFor={`optional-${index}`} className="text-xs font-bold text-slate-700 select-none">
-                                                Optional Step
+                                    <div className="flex flex-col gap-4 mt-4 pt-3 border-t border-slate-50">
+                                        {/* Required Inputs */}
+                                        <div className="space-y-2">
+                                            <label className="flex items-center gap-1.5 text-xs font-black text-slate-500 uppercase tracking-widest">
+                                                <Tag size={12} />
+                                                Required Inputs
+                                                <span className="font-normal normal-case tracking-normal text-slate-400">(field yang wajib diisi approver saat menyetujui)</span>
                                             </label>
+                                            <RequiredInputsEditor
+                                                value={step.required_inputs || []}
+                                                onChange={(val) => handleStepChange(index, { required_inputs: val })}
+                                            />
+                                            {step.approver_type === 'REQ_DEPT_HEAD' && step.required_inputs?.includes('approval_quotation') && (
+                                                <p className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 font-medium">
+                                                    💡 <strong>Info:</strong> Input <code>approval_quotation</code> pada Department Approval hanya akan ditagihkan kepada <strong>Approval Pertama</strong> dari struktur organisasi. Level di atasnya (Dept Head, GM, dll.) otomatis tidak perlu memilih ulang.
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Optional Step & Ad-Hoc Approval */}
+                                        <div className="flex flex-wrap items-center gap-6 pt-3 border-t border-slate-50">
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    id={`optional-${index}`}
+                                                    checked={step.is_optional}
+                                                    onChange={(e) => handleStepChange(index, { is_optional: e.target.checked })}
+                                                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                                />
+                                                <label htmlFor={`optional-${index}`} className="text-xs font-bold text-slate-700 select-none">
+                                                    Optional Step
+                                                </label>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    id={`allow-adhoc-${index}`}
+                                                    checked={Boolean(step.allow_adhoc)}
+                                                    onChange={(e) =>
+                                                        handleStepChange(index, {
+                                                            allow_adhoc: e.target.checked,
+                                                            adhoc_user: e.target.checked ? (step.adhoc_user || null) : null,
+                                                            adhoc_user_name: e.target.checked ? (step.adhoc_user_name || '') : '',
+                                                        })
+                                                    }
+                                                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                />
+                                                <label htmlFor={`allow-adhoc-${index}`} className="text-xs font-bold text-slate-700 select-none">
+                                                    Allow Optional Ad-Hoc Approval
+                                                </label>
+                                            </div>
+                                            {step.allow_adhoc && (
+                                                <div className="w-full md:w-72">
+                                                    <UserSearchSelect
+                                                        label="Ad-Hoc User (Ditentukan Admin)"
+                                                        value={step.adhoc_user}
+                                                        selectedName={step.adhoc_user_name}
+                                                        onChange={(userId, userName) =>
+                                                            handleStepChange(index, {
+                                                                adhoc_user: userId,
+                                                                adhoc_user_name: userName,
+                                                            })
+                                                        }
+                                                        placeholder="Cari nama / username ad-hoc..."
+                                                        required
+                                                    />
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
 
