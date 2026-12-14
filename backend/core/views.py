@@ -27,6 +27,7 @@ from django.conf import settings
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request as GoogleAuthRequest
 import openpyxl
+from core.gsheet_sync_service import GSheetSyncError, sync_cc_emails_from_gsheet
 
 
 class StandardResultsSetPagination(PageNumberPagination):
@@ -1766,6 +1767,20 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
                 {'detail': f'Terjadi kesalahan saat sinkronisasi Google Sheet: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        Synchronize CC email configurations directly from a Google Sheet tab.
+        """
+
+        try:
+            result = sync_cc_emails_from_gsheet(
+                sheet_url=request.data.get('sheet_url'),
+                sheet_name=request.data.get('sheet_name'),
+                subject=request.data.get('subject'),
+                sync_mode=request.data.get('sync_mode'),
+                created_by=request.user if request.user.is_authenticated else None,
+            )
+            return Response(result, status=status.HTTP_200_OK)
+        except GSheetSyncError as exc:
+            return Response({'detail': exc.message}, status=exc.status_code)
 
 
 # ─────────────────────────────────────────────
