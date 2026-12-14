@@ -151,6 +151,14 @@ class User(AbstractUser):
     division = models.CharField(max_length=50, blank=True, default='')
     phone = models.CharField(max_length=20, blank=True, default='')
     is_approver = models.BooleanField(default=False, help_text="Whether this user can approve requests")
+    primary_company = models.ForeignKey(
+        Company,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='primary_users',
+        help_text="Default/fallback company when user is not yet mapped in OrganizationStructure"
+    )
 
     class Meta:
         db_table = 'aw_user'
@@ -161,55 +169,97 @@ class User(AbstractUser):
 
     @property
     def department(self):
-        org = self.org_positions.select_related('department').first()
-        return org.department.name if org and org.department else ''
+        dept = self.department_ref
+        return dept.name if dept else ''
 
     @property
     def department_id(self):
-        org = self.org_positions.select_related('department').first()
-        return org.department.id if org and org.department else None
+        dept = self.department_ref
+        return dept.id if dept else None
 
     @property
     def department_ref(self):
+        is_approver = not self.org_positions.exclude(
+            department__code__icontains='DEPT_PURCHASING'
+        ).exists()
+        if is_approver:
+            dept = Department.objects.filter(
+                models.Q(approver_1=self) |
+                models.Q(approver_2=self) |
+                models.Q(approver_3=self) |
+                models.Q(dept_head=self)
+            ).first()
+            if dept:
+                return dept
+            return Department.objects.filter(org_structures__user=self).first()
         org = self.org_positions.select_related('department').first()
         return org.department if org else None
 
     @property
     def company(self):
-        org = self.org_positions.select_related('company', 'department__company').first()
-        if org:
-            if org.company:
-                return org.company.name
-            if org.department and org.department.company:
-                return org.department.company.name
-        return ''
+        comp = self.company_ref
+        return comp.name if comp else ''
 
     @property
     def company_id(self):
-        org = self.org_positions.select_related('company', 'department__company').first()
-        if org:
-            if org.company_id:
-                return org.company_id
-            if org.department and org.department.company_id:
-                return org.department.company_id
-        return None
+        comp = self.company_ref
+        return comp.id if comp else None
 
     @property
     def company_code(self):
-        org = self.org_positions.select_related('company', 'department__company').first()
-        if org:
-            if org.company:
-                return org.company.code
-            if org.department and org.department.company:
-                return org.department.company.code
-        return ''
+        comp = self.company_ref
+        return comp.code if comp else ''
 
     @property
     def company_ref(self):
+        is_approver = not self.org_positions.exclude(
+            department__code__icontains='DEPT_PURCHASING'
+        ).exists()
+        if is_approver:
+            dept = Department.objects.filter(
+                models.Q(approver_1=self) |
+                models.Q(approver_2=self) |
+                models.Q(approver_3=self) |
+                models.Q(dept_head=self),
+                company__isnull=False
+            ).select_related('company').first()
+            if dept and dept.company:
+                return dept.company
         org = self.org_positions.select_related('company', 'department__company').first()
         if org:
-            return org.company or (org.department.company if org.department else None)
-        return None
+            comp = org.company or (org.department.company if org.department else None)
+            if comp:
+                return comp
+        dept = Department.objects.filter(
+            models.Q(approver_1=self) |
+            models.Q(approver_2=self) |
+            models.Q(approver_3=self) |
+            models.Q(dept_head=self),
+            company__isnull=False
+        ).select_related('company').first()
+        if dept and dept.company:
+            return dept.company
+        return self.primary_company
+
+    def get_company_ids(self):
+        """Returns a list of company IDs associated with this user from aw_organization_structure, aw_department, and primary_company."""
+        comp_ids = set()
+        if self.primary_company_id:
+            comp_ids.add(self.primary_company_id)
+        for c_id, d_c_id in self.org_positions.values_list('company_id', 'department__company_id'):
+            if c_id:
+                comp_ids.add(c_id)
+            if d_c_id:
+                comp_ids.add(d_c_id)
+        dept_comp_ids = Department.objects.filter(
+            models.Q(approver_1=self) |
+            models.Q(approver_2=self) |
+            models.Q(approver_3=self) |
+            models.Q(dept_head=self),
+            company_id__isnull=False
+        ).values_list('company_id', flat=True)
+        comp_ids.update(dept_comp_ids)
+        return list(comp_ids)
 
     def get_department_ids(self):
         """Returns a list of department IDs associated with this user."""
@@ -511,6 +561,18 @@ class WorkflowStepDefinition(models.Model):
         help_text="Criteria to find the brand/owner for conditional approval"
     )
     is_optional = models.BooleanField(default=False, help_text="If true, step can be skipped")
+    allow_adhoc = models.BooleanField(
+        default=False,
+        help_text="If true, approver at this step can optionally insert an ad-hoc approval step after this step"
+    )
+    adhoc_user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='adhoc_step_definitions',
+        help_text="Predetermined user for optional ad-hoc approval configured in Admin Workflow"
+    )
     conditions = models.JSONField(
         default=list, 
         blank=True, 
@@ -743,8 +805,59 @@ class ApprovalStep(models.Model):
         choices=StepStatus.choices,
         default=StepStatus.PENDING
     )
+    allow_adhoc = models.BooleanField(
+        default=False,
+        help_text="If true, approver at this step can optionally insert an ad-hoc approval step after this step"
+    )
+    adhoc_user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='adhoc_approval_steps',
+        help_text="Predetermined ad-hoc approver copied from step definition"
+    )
+    is_adhoc = models.BooleanField(
+        default=False,
+        help_text="True if dynamically inserted as an ad-hoc approval step"
+    )
+    adhoc_created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_adhoc_steps',
+        help_text="Approver who inserted this ad-hoc step"
+    )
     comments = models.TextField(blank=True, default='', help_text="Approver comments")
     acted_at = models.DateTimeField(null=True, blank=True)
+    locked_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='locked_approval_steps',
+        help_text="User currently holding the lease lock on this step"
+    )
+    locked_at = models.DateTimeField(null=True, blank=True)
+    lock_expires_at = models.DateTimeField(null=True, blank=True)
+
+    def is_actively_locked(self, now=None):
+        """Return True if this step is currently locked and the lease has not expired."""
+        if not self.locked_by_id or not self.lock_expires_at:
+            return False
+        if now is None:
+            from django.utils import timezone
+            now = timezone.now()
+        return self.lock_expires_at > now
+
+    def is_locked_by_other(self, user, now=None):
+        """Return True if this step is actively locked by a user other than `user`."""
+        if not self.is_actively_locked(now=now):
+            return False
+        if not user or not getattr(user, 'id', None):
+            return True
+        return self.locked_by_id != user.id
 
     class Meta:
         db_table = 'aw_approval_step'
@@ -784,6 +897,7 @@ class AuditLog(models.Model):
         FEEDBACK = 'FEEDBACK', 'Feedback Added'
         WATCHER_ADDED = 'WATCHER_ADDED', 'Watcher Added'
         WATCHER_REMOVED = 'WATCHER_REMOVED', 'Watcher Removed'
+        ADHOC_ADDED = 'ADHOC_ADDED', 'Ad-Hoc Approver Added'
 
     request = models.ForeignKey(
         ApprovalRequest,
@@ -1036,7 +1150,7 @@ class MasterAsset(models.Model):
         ordering = ['code']
 
     def __str__(self):
-        return f"{self.code} - {self.name}"
+        return f"{self.code} - {self.description or self.category}"
 
 
 class MasterWBS(models.Model):
@@ -1184,7 +1298,8 @@ class PRNonTrade(models.Model):
     asset_type = models.CharField(
         max_length=20,
         choices=ASSET_TYPE_CHOICES,
-        default='non_wbs'
+        blank=True,
+        default=''
     )
     asset_no = models.CharField(max_length=100, blank=True, default='')
     wbs_no = models.CharField(max_length=100, blank=True, default='')

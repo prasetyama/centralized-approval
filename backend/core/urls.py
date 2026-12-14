@@ -8,6 +8,7 @@ from rest_framework.routers import DefaultRouter
 
 from core.views import (
     WorkflowSubmitView, SendEorderCCNotificationView, WorkflowDetailView,
+    WorkflowStepLockView,
     WorkflowApproveView, WorkflowRejectView, WorkflowReviseView, WorkflowDelegateView,
     WatcherListView, WatcherRemoveView,
     InboxView, HistoryView, dashboard_summary,
@@ -17,7 +18,8 @@ from core.views import (
     BrandViewSet, UserBrandViewSet, MasterWorkflowCriteriaViewSet,
     ModuleVariableViewSet, CCEmailConfigViewSet, system_logs,
     PRNonTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
-    MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet
+    MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
+    UploadQuotationDriveView
 )
 
 router = DefaultRouter()
@@ -51,6 +53,7 @@ urlpatterns = [
     path('workflow/submit', WorkflowSubmitView.as_view(), name='workflow-submit'),
     path('workflow/send-eorder-cc', SendEorderCCNotificationView.as_view(), name='workflow-send-eorder-cc'),
     path('workflow/<int:pk>', WorkflowDetailView.as_view(), name='workflow-detail'),
+    path('workflow/<int:pk>/lock', WorkflowStepLockView.as_view(), name='workflow-lock'),
     path('workflow/<int:pk>/approve', WorkflowApproveView.as_view(), name='workflow-approve'),
     path('workflow/<int:pk>/reject', WorkflowRejectView.as_view(), name='workflow-reject'),
     path('workflow/<int:pk>/revise', WorkflowReviseView.as_view(), name='workflow-revise'),
@@ -64,6 +67,9 @@ urlpatterns = [
 
     # Dashboard
     path('dashboard/summary', dashboard_summary, name='dashboard-summary'),
+
+    # Quotation Shared Drive upload
+    path('upload-quotation/', UploadQuotationDriveView.as_view(), name='upload-quotation-drive'),
 
     # Admin CRUD (via router)
     path('admin/system-logs', system_logs, name='system-logs'),

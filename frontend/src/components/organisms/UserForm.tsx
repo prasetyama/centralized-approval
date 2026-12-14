@@ -19,12 +19,10 @@ interface User {
     email: string;
     first_name: string;
     last_name: string;
-    role: number;
+    role: number | string;
     is_active: boolean;
-    division: string;
-    department: string;
+    primary_company: number | string;
     is_approver: boolean;
-
 }
 
 export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
@@ -39,15 +37,19 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
         first_name: initialData?.first_name || '',
         last_name: initialData?.last_name || '',
         role: initialData?.role || '',
-        division: initialData?.division || '',
-        is_active: initialData?.is_active || true,
-        department: initialData?.department || '',
+        is_active: initialData?.is_active ?? true,
+        primary_company: initialData?.primary_company || initialData?.company_id || '',
         is_approver: initialData?.is_approver || false,
     });
 
     const { data: roles } = useQuery<any>({
         queryKey: ['admin-roles'],
         queryFn: () => api.get('/admin/roles'),
+    });
+
+    const { data: companies } = useQuery<any>({
+        queryKey: ['admin-companies'],
+        queryFn: () => api.get('/admin/companies', { params: { page_size: 100 } }),
     });
 
     const mutation = useMutation({
@@ -63,8 +65,12 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
             onClose();
         },
         onError: (error: any) => {
-            const msg = JSON.parse(error);
-            addToast(msg.message, 'error');
+            try {
+                const msg = JSON.parse(error);
+                addToast(msg.message || 'Failed to save user', 'error');
+            } catch {
+                addToast(error?.message || 'Failed to save user', 'error');
+            }
         }
     });
 
@@ -73,11 +79,15 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
         mutation.mutate({
             ...formData,
             role: formData.role,
-            department: formData.department,
+            primary_company: formData.primary_company ? Number(formData.primary_company) : null,
         });
     };
 
     const roleOptions = ((roles as any)?.results || []).map((r: any) => ({ value: r.id, label: r.name }));
+    const companyOptions = ((companies as any)?.results || companies || []).map((c: any) => ({
+        value: c.id,
+        label: c.code ? `${c.name} (${c.code})` : c.name,
+    }));
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6 animate-in zoom-in-95 duration-300">
@@ -139,19 +149,14 @@ export const UserForm: React.FC<UserFormProps> = ({ initialData, onClose }) => {
                             onChange={(e) => setFormData({ ...formData, role: parseInt(e.target.value) })}
                             required
                         />
-                        <Input
-                            label="Division"
-                            placeholder="Division"
-                            value={formData.division}
-                            onChange={(e) => setFormData({ ...formData, division: e.target.value })}
-                            required
-                        />
-                        <Input
-                            label="Department"
-                            placeholder="Warehouse"
-                            value={formData.department}
-                            onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                            required
+                        <Select
+                            label="Company"
+                            options={[{ value: '', label: 'Select Company' }, ...companyOptions]}
+                            value={formData.primary_company}
+                            onChange={(e) => setFormData({
+                                ...formData,
+                                primary_company: e.target.value ? parseInt(e.target.value, 10) : '',
+                            })}
                         />
                     </div>
                     <div className="flex items-center gap-2">
