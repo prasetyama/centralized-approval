@@ -1029,7 +1029,7 @@ class WorkflowEngine:
             )
 
         # Handle next_step_mode routing (e.g. Purchasing Approval skips Quotation Approval 1 & 2)
-        if next_step_mode == 'PURCHASING_APPROVAL':
+        if next_step_mode == 'PURCHASING_APPROVAL' and approval_request.workflow_id != 11:
             purch_head_step = ApprovalStep.objects.filter(
                 request=approval_request,
                 step_order__gt=current_step.step_order,
