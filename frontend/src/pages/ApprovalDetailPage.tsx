@@ -749,6 +749,7 @@ export const ApprovalDetailPage = () => {
                         allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
                         adhocUserId={activeStep?.adhoc_user}
                         adhocUserName={activeStep?.adhoc_user_name}
+                        workflowId={detail?.workflow}
                     />
 
                     {isWatcher && (
