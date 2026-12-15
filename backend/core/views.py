@@ -27,6 +27,7 @@ from django.conf import settings
 from google.oauth2 import service_account
 from google.auth.transport.requests import Request as GoogleAuthRequest
 import openpyxl
+from core.gsheet_sync_service import GSheetSyncError, sync_cc_emails_from_gsheet
 
 
 class StandardResultsSetPagination(PageNumberPagination):

@@ -38,7 +38,7 @@ export const InboxPage = () => {
     const [pageSize, setPageSize] = useState(10);
 
     // Filter states
-    const [showFilters, setShowFilters] = useState(false);
+    const [showFilters, setShowFilters] = useState(true);
     const [search, setSearch] = useState('');
     const [moduleFilter, setModuleFilter] = useState('');
     const [departmentFilter, setDepartmentFilter] = useState('');
