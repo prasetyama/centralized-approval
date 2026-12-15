@@ -1119,6 +1119,9 @@ class WorkflowEngine:
                 f"Cannot reject: request is in '{approval_request.status}' state."
             )
 
+        if not comments or not str(comments).strip():
+            raise ValidationError("Rejection reason / remark is required.")
+
         # Get the current active step
         try:
             current_step = ApprovalStep.objects.select_related('locked_by').get(
