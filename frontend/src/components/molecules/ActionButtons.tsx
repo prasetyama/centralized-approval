@@ -181,7 +181,7 @@ export const ActionButtons = ({
         return key === 'approval_quotation' || key === 'selected_quotation';
     });
 
-    const isRemarkMandatory = showModal === 'REVISE' || (showModal === 'APPROVE' && Boolean(requiresApprovalQuotation));
+    const isRemarkMandatory = showModal === 'REVISE' || showModal === 'REJECT' || (showModal === 'APPROVE' && Boolean(requiresApprovalQuotation));
 
     const handlePreviewQuotation = (quot: any) => {
         const target = quot.url || quot.data;
@@ -376,7 +376,11 @@ export const ActionButtons = ({
                 );
                 addToast('Approval request submitted successfully', 'success');
             } else if (showModal === 'REJECT') {
-                await onReject(comments);
+                if (!comments.trim()) {
+                    setError('Rejection reason is required');
+                    return;
+                }
+                await onReject(comments.trim());
                 addToast('Approval request submitted successfully', 'success');
             } else if (showModal === 'REVISE') {
                 if (!comments.trim()) {
