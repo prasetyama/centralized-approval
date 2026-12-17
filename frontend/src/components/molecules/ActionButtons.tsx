@@ -58,6 +58,7 @@ interface ActionButtonsProps {
     adhocUserId?: number | null;
     adhocUserName?: string | null;
     isRequestor?: boolean;
+    workflowId?: number | string | null;
 }
 
 const getCleanErrorMessage = (err: any): string => {
@@ -124,6 +125,7 @@ export const ActionButtons = ({
     adhocUserId = null,
     adhocUserName = null,
     isRequestor = false,
+    workflowId = null,
 }: ActionButtonsProps) => {
     const { addToast } = useToast();
     const [showModal, setShowModal] = useState<'APPROVE' | 'REJECT' | 'REVISE' | null>(null);
@@ -171,6 +173,7 @@ export const ActionButtons = ({
 
     // 2. Ketika sampe step purchasing head / dept head, tidak perlu lagi membaca required inputs
     const requiresQuotation = !isDeptHead && requiredInputs?.some((i: any) => (typeof i === 'string' ? i : i.key) === 'quotation');
+    const hideNextStepApproval = Number(workflowId) === 11;
 
     // 3. Approval quotation (pemilihan quotation dari yang diunggah purchasing)
     const requiresApprovalQuotation = requiredInputs?.some((i: any) => {
@@ -178,7 +181,7 @@ export const ActionButtons = ({
         return key === 'approval_quotation' || key === 'selected_quotation';
     });
 
-    const isRemarkMandatory = showModal === 'REVISE' || (showModal === 'APPROVE' && Boolean(requiresApprovalQuotation));
+    const isRemarkMandatory = showModal === 'REVISE' || showModal === 'REJECT' || (showModal === 'APPROVE' && Boolean(requiresApprovalQuotation));
 
     const handlePreviewQuotation = (quot: any) => {
         const target = quot.url || quot.data;
@@ -326,7 +329,7 @@ export const ActionButtons = ({
             const stepData: Record<string, any> = {};
             if (requiresPr && prNumber.trim()) stepData.pr_number = prNumber.trim();
             if (requiresPo && poNumber.trim()) stepData.po_number = poNumber.trim();
-            if (requiresQuotation) {
+            if (requiresQuotation && !hideNextStepApproval) {
                 stepData.next_step_mode = nextStepMode;
             }
             if (requiresQuotation && quotationFiles.length > 0) {
@@ -373,7 +376,11 @@ export const ActionButtons = ({
                 );
                 addToast('Approval request submitted successfully', 'success');
             } else if (showModal === 'REJECT') {
-                await onReject(comments);
+                if (!comments.trim()) {
+                    setError('Rejection reason is required');
+                    return;
+                }
+                await onReject(comments.trim());
                 addToast('Approval request submitted successfully', 'success');
             } else if (showModal === 'REVISE') {
                 if (!comments.trim()) {
@@ -625,26 +632,28 @@ export const ActionButtons = ({
                                     </div>
 
                                     {/* 2. Next Step Approval Dropdown */}
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-                                            Next Step Approval <span className="text-red-500">*</span>
-                                        </label>
-                                        <select
-                                            value={nextStepMode}
-                                            onChange={(e) => {
-                                                const val = e.target.value as 'APPROVAL_QUOTATION' | 'PURCHASING_APPROVAL';
-                                                setNextStepMode(val);
-                                            }}
-                                            className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-3 text-sm font-medium text-slate-800 transition-all focus:outline-none focus:ring-4 focus:ring-indigo-100"
-                                        >
-                                            <option value="APPROVAL_QUOTATION">
-                                                Approval Quotation
-                                            </option>
-                                            <option value="PURCHASING_APPROVAL">
-                                                Purchasing Approval
-                                            </option>
-                                        </select>
-                                    </div>
+                                    {!hideNextStepApproval && (
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                                                Next Step Approval <span className="text-red-500">*</span>
+                                            </label>
+                                            <select
+                                                value={nextStepMode}
+                                                onChange={(e) => {
+                                                    const val = e.target.value as 'APPROVAL_QUOTATION' | 'PURCHASING_APPROVAL';
+                                                    setNextStepMode(val);
+                                                }}
+                                                className="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-3 text-sm font-medium text-slate-800 transition-all focus:outline-none focus:ring-4 focus:ring-indigo-100"
+                                            >
+                                                <option value="APPROVAL_QUOTATION">
+                                                    Approval Quotation
+                                                </option>
+                                                <option value="PURCHASING_APPROVAL">
+                                                    Purchasing Approval
+                                                </option>
+                                            </select>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -940,7 +949,9 @@ export const ActionButtons = ({
                                         Confirmation
                                     </h3>
                                     <p className="text-sm text-slate-500 mt-1">
-                                        Please make sure the quotation data and the next step selection are correct before proceeding.
+                                        {hideNextStepApproval
+                                            ? 'Please make sure the quotation data is correct before proceeding.'
+                                            : 'Please make sure the quotation data and the next step selection are correct before proceeding.'}
                                     </p>
                                 </div>
                             </div>

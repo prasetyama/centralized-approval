@@ -1029,7 +1029,7 @@ class WorkflowEngine:
             )
 
         # Handle next_step_mode routing (e.g. Purchasing Approval skips Quotation Approval 1 & 2)
-        if next_step_mode == 'PURCHASING_APPROVAL':
+        if next_step_mode == 'PURCHASING_APPROVAL' and approval_request.workflow_id != 11:
             purch_head_step = ApprovalStep.objects.filter(
                 request=approval_request,
                 step_order__gt=current_step.step_order,
@@ -1113,6 +1113,9 @@ class WorkflowEngine:
             raise ValidationError(
                 f"Cannot reject: request is in '{approval_request.status}' state."
             )
+
+        if not comments or not str(comments).strip():
+            raise ValidationError("Rejection reason / remark is required.")
 
         # Get the current active step
         try:
