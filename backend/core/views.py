@@ -118,6 +118,7 @@ class WorkflowSubmitView(generics.CreateAPIView):
                 priority=serializer.validated_data.get('priority', 'MEDIUM'),
                 reference_id=serializer.validated_data.get('reference_id', ''),
                 division_id=serializer.validated_data.get('division_id'),
+                department=serializer.validated_data.get('department'),
                 ip_address=_get_client_ip(request),
                 watcher_ids=serializer.validated_data.get('watcher_ids', []),
             )
