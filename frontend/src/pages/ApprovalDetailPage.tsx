@@ -21,6 +21,7 @@ import { ConfirmationModal } from '@/components/molecules/ConfirmationModal';
 import { WatcherAvatarGroup } from '@/components/molecules/WatcherAvatarGroup';
 import { ActivityTimeline } from '@/components/organisms/ActivityTimeline';
 import { AttachmentList, AttachmentItem } from '@/components/molecules/AttachmentList';
+import { PikSecondStageForm, PikSecondStageSummary } from '@/components/molecules/PikSecondStageForm';
 
 const extractAttachmentsFromDetail = (detail: any): AttachmentItem[] => {
     if (!detail) return [];
@@ -561,13 +562,35 @@ export const ApprovalDetailPage = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-8">
+            {(() => {
+                const isPikSecondStage = Boolean(
+                    detail?.status === 'IN_PROGRESS' &&
+                    isApprover === true &&
+                    !isLockedByOther &&
+                    activeStep?.approver_type === 'REQUESTOR' &&
+                    (Number(detail?.workflow) === 15 || String(detail?.module_code || '').toLowerCase().includes('pik'))
+                );
 
-                    <PayloadRenderer
-                        moduleCode={detail.module_code}
-                        payload={detail.payload}
-                    />
+                return (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        <div className="lg:col-span-2 space-y-8">
+
+                            <PayloadRenderer
+                                moduleCode={detail.module_code}
+                                payload={detail.payload}
+                            />
+
+                            {isPikSecondStage ? (
+                                <PikSecondStageForm
+                                    initialPayload={detail?.payload}
+                                    isLoading={actionMutation.isPending}
+                                    onSubmit={async (comments, step_data) => {
+                                        await actionMutation.mutateAsync({ action: 'approve', comments, step_data });
+                                    }}
+                                />
+                            ) : (
+                                <PikSecondStageSummary payload={detail?.payload} />
+                            )}
 
                     {(allAttachments.length > 0 || !!selectedQuotation) && (
                         <Card className="border-slate-100 bg-white shadow-sm overflow-hidden p-6">
@@ -726,31 +749,33 @@ export const ApprovalDetailPage = () => {
                         </div>
                     )}
 
-                    <ActionButtons
-                        requestId={detail.id}
-                        onApprove={async (comments, dlvdate, step_data) => { await actionMutation.mutateAsync({ action: 'approve', comments, dlvdate, step_data }); }}
-                        onReject={async (comments) => { await actionMutation.mutateAsync({ action: 'reject', comments }); }}
-                        onRevise={async (comments) => { await actionMutation.mutateAsync({ action: 'revise', comments }); }}
-                        isLoading={actionMutation.isPending}
-                        canAction={isApprover === true && !isLockedByOther}
-                        canRevise={canRevise && !isLockedByOther}
-                        isBeforeQuotationStep={isBeforeQuotationStep}
-                        isWatcher={isWatcher}
-                        isRequestor={isRequestor}
-                        showDlvDateForm={showDlvDateForm}
-                        requiredInputs={activeStep?.required_inputs || []}
-                        approverType={activeStep?.approver_type}
-                        isDeptHeadStep={Boolean(activeStep?.name?.toLowerCase().includes('head') || activeStep?.name?.toLowerCase().includes('dept head'))}
-                        availableQuotations={availableQuotations}
-                        selectedQuotation={selectedQuotation}
-                        initialPrNumber={activeStep?.step_data?.pr_number || detail?.payload?.pr_number || ''}
-                        initialPoNumber={activeStep?.step_data?.po_number || detail?.payload?.po_number || ''}
-                        initialQuotations={Array.isArray(activeStep?.step_data?.quotation) ? activeStep.step_data.quotation : (Array.isArray(detail?.payload?.quotation) ? detail.payload.quotation : [])}
-                        allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
-                        adhocUserId={activeStep?.adhoc_user}
-                        adhocUserName={activeStep?.adhoc_user_name}
-                        workflowId={detail?.workflow}
-                    />
+                    {!isPikSecondStage && (
+                        <ActionButtons
+                            requestId={detail.id}
+                            onApprove={async (comments, dlvdate, step_data) => { await actionMutation.mutateAsync({ action: 'approve', comments, dlvdate, step_data }); }}
+                            onReject={async (comments) => { await actionMutation.mutateAsync({ action: 'reject', comments }); }}
+                            onRevise={async (comments) => { await actionMutation.mutateAsync({ action: 'revise', comments }); }}
+                            isLoading={actionMutation.isPending}
+                            canAction={isApprover === true && !isLockedByOther}
+                            canRevise={canRevise && !isLockedByOther}
+                            isBeforeQuotationStep={isBeforeQuotationStep}
+                            isWatcher={isWatcher}
+                            isRequestor={isRequestor}
+                            showDlvDateForm={showDlvDateForm}
+                            requiredInputs={activeStep?.required_inputs || []}
+                            approverType={activeStep?.approver_type}
+                            isDeptHeadStep={Boolean(activeStep?.name?.toLowerCase().includes('head') || activeStep?.name?.toLowerCase().includes('dept head'))}
+                            availableQuotations={availableQuotations}
+                            selectedQuotation={selectedQuotation}
+                            initialPrNumber={activeStep?.step_data?.pr_number || detail?.payload?.pr_number || ''}
+                            initialPoNumber={activeStep?.step_data?.po_number || detail?.payload?.po_number || ''}
+                            initialQuotations={Array.isArray(activeStep?.step_data?.quotation) ? activeStep.step_data.quotation : (Array.isArray(detail?.payload?.quotation) ? detail.payload.quotation : [])}
+                            allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
+                            adhocUserId={activeStep?.adhoc_user}
+                            adhocUserName={activeStep?.adhoc_user_name}
+                            workflowId={detail?.workflow}
+                        />
+                    )}
 
                     {isWatcher && (
                         <div className="rounded-xl bg-indigo-50/50 p-4 border border-indigo-100 text-sm text-indigo-700 font-medium flex gap-3">
@@ -767,6 +792,8 @@ export const ApprovalDetailPage = () => {
                     )}
                 </div>
             </div>
+                );
+            })()}
 
             {activeStep && (
                 <DelegateModal

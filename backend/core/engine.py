@@ -128,9 +128,28 @@ class WorkflowEngine:
                 s.save(update_fields=['step_order'])
 
     @staticmethod
+    @staticmethod
+    def _should_skip_step(approval_request, step):
+        """
+        Re-evaluate WorkflowStepDefinition conditions against the latest
+        approval_request.payload when activating a step.
+        """
+        if not step or step.is_adhoc:
+            return False
+        step_def = WorkflowStepDefinition.objects.filter(
+            workflow=approval_request.workflow,
+            name=step.name,
+            approver_type=step.approver_type,
+        ).first()
+        if step_def and step_def.conditions:
+            return not WorkflowEngine._evaluate_conditions(approval_request.payload or {}, step_def.conditions)
+        return False
+
+    @staticmethod
     def _activate_next_step(approval_request):
         """
         Find and activate the next non-skipped step.
+        Dynamically evaluates step conditions against the latest payload.
         If no more steps, mark the request as APPROVED.
         Sends email notification to the next approver, or final approved email to requester.
         """
@@ -139,8 +158,16 @@ class WorkflowEngine:
             step_order__gt=approval_request.current_step
         ).order_by('step_order').first()
 
-        while next_step and next_step.status == ApprovalStep.StepStatus.SKIPPED:
-            approval_request.current_step = next_step.step_order
+        while next_step:
+            if next_step.status == ApprovalStep.StepStatus.SKIPPED:
+                approval_request.current_step = next_step.step_order
+            elif WorkflowEngine._should_skip_step(approval_request, next_step):
+                next_step.status = ApprovalStep.StepStatus.SKIPPED
+                next_step.save(update_fields=['status'])
+                approval_request.current_step = next_step.step_order
+            else:
+                break
+
             next_step = ApprovalStep.objects.filter(
                 request=approval_request,
                 step_order__gt=approval_request.current_step
@@ -590,6 +617,9 @@ class WorkflowEngine:
         )
 
         current_step_order = 1
+        has_requestor_step = step_defs.filter(
+            approver_type=WorkflowStepDefinition.ApproverType.REQUESTOR
+        ).exists()
 
         # Create approval steps from definitions
         for step_def in step_defs:
@@ -741,7 +771,8 @@ class WorkflowEngine:
             step_status = ApprovalStep.StepStatus.PENDING
             if step_def.conditions:
                 if not WorkflowEngine._evaluate_conditions(payload, step_def.conditions):
-                    step_status = ApprovalStep.StepStatus.ADDITIONAL
+                    if not has_requestor_step:
+                        step_status = ApprovalStep.StepStatus.ADDITIONAL
 
             if current_step_order == 1 and step_status == ApprovalStep.StepStatus.PENDING:
                 step_status = ApprovalStep.StepStatus.WAITING
@@ -1410,7 +1441,7 @@ class WorkflowEngine:
         current_step.lock_expires_at = None
         current_step.save(update_fields=['locked_by', 'locked_at', 'lock_expires_at'])
 
-        # Find preceding quotation upload step (required_inputs contains 'quotation')
+        # Find preceding quotation upload step or REQUESTOR step to revise back to
         quotation_step = None
         for prev_step in approval_request.steps.filter(step_order__lt=current_step.step_order).order_by('-step_order'):
             req_inputs = prev_step.required_inputs or []
@@ -1418,6 +1449,13 @@ class WorkflowEngine:
             if 'quotation' in keys:
                 quotation_step = prev_step
                 break
+
+        if not quotation_step:
+            quotation_step = approval_request.steps.filter(
+                step_order__lt=current_step.step_order,
+                approver_type=WorkflowStepDefinition.ApproverType.REQUESTOR,
+                is_adhoc=False,
+            ).order_by('-step_order').first()
 
         if quotation_step:
             # === ALUR A: Revisi Quotation (Setelah Upload Quotation) ===
@@ -1444,13 +1482,14 @@ class WorkflowEngine:
                 else:
                     s.save(update_fields=['status', 'acted_at'])
 
-            # Ensure all subsequent steps remain PENDING
-            approval_request.steps.filter(
+            # Ensure all subsequent steps remain PENDING (re-enable SKIPPED conditional steps if rewinding to REQUESTOR)
+            subsequent_qs = approval_request.steps.filter(
                 step_order__gt=current_step.step_order,
                 is_adhoc=False,
-            ).exclude(
-                status=ApprovalStep.StepStatus.SKIPPED
-            ).update(
+            )
+            if quotation_step.approver_type != WorkflowStepDefinition.ApproverType.REQUESTOR:
+                subsequent_qs = subsequent_qs.exclude(status=ApprovalStep.StepStatus.SKIPPED)
+            subsequent_qs.update(
                 status=ApprovalStep.StepStatus.PENDING,
                 acted_at=None
             )
