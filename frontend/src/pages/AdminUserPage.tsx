@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { Users, UserPlus, Shield, Building, Edit2, Trash2, Search, Filter, ArrowLeft, UploadCloud, X, Loader2 } from 'lucide-react';
+import { useQuery, useQueryClient, keepPreviousData, useMutation } from '@tanstack/react-query';
+import { Users, UserPlus, Shield, Building, Edit2, Trash2, Search, Filter, ArrowLeft, UploadCloud, X, Loader2, RotateCcw, AlertTriangle } from 'lucide-react';
 import api from '@/services/api';
 import { useToast } from '@/context/ToastContext';
 import { Card } from '@/components/atoms/Card';
@@ -16,7 +16,6 @@ import {
 } from '@/components/atoms/Table';
 import { useState, useEffect } from 'react';
 import { UserForm } from '@/components/organisms/UserForm';
-import { useToast } from '@/context/ToastContext';
 
 export const AdminUserPage = () => {
     const queryClient = useQueryClient();
@@ -130,6 +129,7 @@ export const AdminUserPage = () => {
                 <div className="flex gap-3">
                     <Button variant="outline" className="gap-2" onClick={() => { setImportStats(null); setImportFile(null); setShowImportModal(true); }}>
                         <UploadCloud size={16} /> Import User Matrix
+                    </Button>
                     <Button
                         variant="outline"
                         className="gap-2 border-amber-200 text-amber-700 hover:bg-amber-50"
@@ -313,28 +313,8 @@ export const AdminUserPage = () => {
                                 type="button"
                                 onClick={() => setShowImportModal(false)}
                                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            {sitCleanupModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-                    <Card className="w-full max-w-lg p-6 space-y-5 bg-white shadow-xl border-slate-200">
-                        <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2.5 rounded-xl bg-amber-100 text-amber-600">
-                                    <AlertTriangle size={22} />
-                                </div>
-                                <div>
-                                    <h3 className="text-lg font-bold text-slate-900">
-                                        {sitTargetUser ? `Cleanup Data SIT: @${sitTargetUser.username}` : 'Cleanup Semua Data Testing (SIT)'}
-                                    </h3>
-                                    <p className="text-xs text-slate-500">
-                                        Bersihkan data sampah transaksi testing agar akun siap digunakan untuk Go-Live Production.
-                                    </p>
-                                </div>
-                            </div>
-                            <button
-                                onClick={() => setSitCleanupModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600"
                             >
-                                <X size={18} />
+                                <X size={20} />
                             </button>
                         </div>
 
@@ -372,6 +352,83 @@ export const AdminUserPage = () => {
                                     <p>• Mapping aw_organization_structure: <strong>{importStats.org_mappings_synced}</strong></p>
                                 </div>
                             )}
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowImportModal(false)}
+                                disabled={isImporting}
+                            >
+                                Tutup
+                            </Button>
+                            <Button
+                                type="button"
+                                disabled={!importFile || isImporting}
+                                onClick={async () => {
+                                    if (!importFile) return;
+                                    const ext = importFile.name.split('.').pop()?.toLowerCase();
+                                    if (!ext || !['csv', 'xlsx'].includes(ext)) {
+                                        addToast('Hanya file .csv atau .xlsx yang diizinkan.', 'error');
+                                        return;
+                                    }
+                                    if (importFile.size > 5 * 1024 * 1024) {
+                                        addToast('Ukuran file maksimal 5 MB.', 'error');
+                                        return;
+                                    }
+                                    setIsImporting(true);
+                                    try {
+                                        const formData = new FormData();
+                                        formData.append('file', importFile);
+                                        formData.append('default_password', defaultPassword);
+                                        const res: any = await api.post('/admin/users/import-matrix/', formData, {
+                                            headers: { 'Content-Type': 'multipart/form-data' },
+                                        });
+                                        setImportStats(res?.data || null);
+                                        addToast('User Matrix berhasil di-import ke SSO & Approval Hub.', 'success');
+                                        queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+                                    } catch (err: any) {
+                                        const msg = err?.response?.data?.message || err?.message || 'Gagal mengimport file.';
+                                        addToast(msg, 'error');
+                                    } finally {
+                                        setIsImporting(false);
+                                    }
+                                }}
+                            >
+                                {isImporting ? <Loader2 size={16} className="animate-spin mr-2" /> : <UploadCloud size={16} className="mr-2" />}
+                                Import Sekarang
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {sitCleanupModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+                    <Card className="w-full max-w-lg p-6 space-y-5 bg-white shadow-xl border-slate-200">
+                        <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2.5 rounded-xl bg-amber-100 text-amber-600">
+                                    <AlertTriangle size={22} />
+                                </div>
+                                <div>
+                                    <h3 className="text-lg font-bold text-slate-900">
+                                        {sitTargetUser ? `Cleanup Data SIT: @${sitTargetUser.username}` : 'Cleanup Semua Data Testing (SIT)'}
+                                    </h3>
+                                    <p className="text-xs text-slate-500">
+                                        Bersihkan data sampah transaksi testing agar akun siap digunakan untuk Go-Live Production.
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setSitCleanupModalOpen(false)}
+                                className="text-slate-400 hover:text-slate-600"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
                         {sitPreviewLoading ? (
                             <div className="py-6 text-center text-sm text-slate-500 animate-pulse">
                                 Menghitung jumlah transaksi testing SIT...
@@ -426,53 +483,10 @@ export const AdminUserPage = () => {
                             </label>
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => setShowImportModal(false)}
-                                disabled={isImporting}
-                            >
-                                Tutup
-                            </Button>
-                            <Button
-                                type="button"
-                                disabled={!importFile || isImporting}
-                                onClick={async () => {
-                                    if (!importFile) return;
-                                    const ext = importFile.name.split('.').pop()?.toLowerCase();
-                                    if (!ext || !['csv', 'xlsx'].includes(ext)) {
-                                        addToast('Hanya file .csv atau .xlsx yang diizinkan.', 'error');
-                                        return;
-                                    }
-                                    if (importFile.size > 5 * 1024 * 1024) {
-                                        addToast('Ukuran file maksimal 5 MB.', 'error');
-                                        return;
-                                    }
-                                    setIsImporting(true);
-                                    try {
-                                        const formData = new FormData();
-                                        formData.append('file', importFile);
-                                        formData.append('default_password', defaultPassword);
-                                        const res: any = await api.post('/admin/users/import-matrix/', formData, {
-                                            headers: { 'Content-Type': 'multipart/form-data' },
-                                        });
-                                        setImportStats(res?.data || null);
-                                        addToast('User Matrix berhasil di-import ke SSO & Approval Hub.', 'success');
-                                        queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-                                    } catch (err: any) {
-                                        const msg = err?.response?.data?.message || err?.message || 'Gagal mengimport file.';
-                                        addToast(msg, 'error');
-                                    } finally {
-                                        setIsImporting(false);
-                                    }
-                                }}
-                            >
-                                {isImporting ? <Loader2 size={16} className="animate-spin mr-2" /> : <UploadCloud size={16} className="mr-2" />}
-                                Import Sekarang
-                            </Button>
-                        </div>
-                    </div>
                                 onClick={() => setSitCleanupModalOpen(false)}
                             >
                                 Batal
@@ -490,6 +504,6 @@ export const AdminUserPage = () => {
                     </Card>
                 </div>
             )}
-        </div>
+        </div >
     );
 };
