@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
     Building2, Users, Plus, Edit2, Trash2, Search,
     X, ShieldCheck, UserPlus,
@@ -11,6 +11,7 @@ import { Button } from '@/components/atoms/Button';
 import { Badge } from '@/components/atoms/Badge';
 import { Input } from '@/components/atoms/Input';
 import { Select } from '@/components/atoms/Select';
+import { Pagination } from '@/components/atoms/Pagination';
 
 export const AdminOrgStructurePage = () => {
     const queryClient = useQueryClient();
@@ -18,6 +19,29 @@ export const AdminOrgStructurePage = () => {
     const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
     const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>('');
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [deptPage, setDeptPage] = useState(1);
+    const [deptPageSize, setDeptPageSize] = useState(10);
+    const [orgPage, setOrgPage] = useState(1);
+    const [orgPageSize, setOrgPageSize] = useState(10);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm);
+            setDeptPage(1);
+            setOrgPage(1);
+        }, 400);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    useEffect(() => {
+        setDeptPage(1);
+        setOrgPage(1);
+    }, [selectedCompanyId]);
+
+    useEffect(() => {
+        setOrgPage(1);
+    }, [selectedDepartmentId]);
 
     // Modal States
     const [isDeptModalOpen, setIsDeptModalOpen] = useState(false);
@@ -69,9 +93,20 @@ export const AdminOrgStructurePage = () => {
     });
 
     const { data: departmentsData, isLoading: isDeptsLoading } = useQuery<any>({
-        queryKey: ['admin-departments', selectedCompanyId],
+        queryKey: ['admin-departments', selectedCompanyId, debouncedSearch, deptPage, deptPageSize],
         queryFn: () => {
-            const params: any = {};
+            const params: any = { page: deptPage, page_size: deptPageSize };
+            if (selectedCompanyId) params.company = selectedCompanyId;
+            if (debouncedSearch) params.search = debouncedSearch;
+            return api.get('/admin/departments', { params });
+        },
+        placeholderData: keepPreviousData,
+    });
+
+    const { data: allDepartmentsData } = useQuery<any>({
+        queryKey: ['admin-departments-all', selectedCompanyId],
+        queryFn: () => {
+            const params: any = { page_size: 1000 };
             if (selectedCompanyId) params.company = selectedCompanyId;
             return api.get('/admin/departments', { params });
         },
@@ -83,23 +118,27 @@ export const AdminOrgStructurePage = () => {
     });
 
     const { data: orgStructuresData, isLoading: isOrgLoading } = useQuery<any>({
-        queryKey: ['admin-org-structures', selectedCompanyId, selectedDepartmentId],
+        queryKey: ['admin-org-structures', selectedCompanyId, selectedDepartmentId, debouncedSearch, orgPage, orgPageSize],
         queryFn: () => {
-            const params: any = {};
+            const params: any = { page: orgPage, page_size: orgPageSize };
             if (selectedCompanyId) params.company = selectedCompanyId;
             if (selectedDepartmentId) params.department = selectedDepartmentId;
+            if (debouncedSearch) params.search = debouncedSearch;
             return api.get('/admin/org-structures', { params });
         },
+        placeholderData: keepPreviousData,
     });
 
     const companies = companiesData?.results || [];
     const departments = departmentsData?.results || [];
+    const allDepartments = allDepartmentsData?.results || departments;
     const users = usersData?.results || [];
     const orgNodes = orgStructuresData?.results || [];
 
     // Invalidation helper
     const refreshAll = () => {
         queryClient.invalidateQueries({ queryKey: ['admin-departments'] });
+        queryClient.invalidateQueries({ queryKey: ['admin-departments-all'] });
         queryClient.invalidateQueries({ queryKey: ['admin-org-structures'] });
     };
 
@@ -405,7 +444,7 @@ export const AdminOrgStructurePage = () => {
                                 onChange={(e) => setSelectedDepartmentId(e.target.value)}
                                 options={[
                                     { value: '', label: 'Semua Departemen' },
-                                    ...departments.map((d: any) => ({ value: d.id, label: d.name }))
+                                    ...allDepartments.map((d: any) => ({ value: d.id, label: d.name }))
                                 ]}
                             />
                         </div>
@@ -421,7 +460,7 @@ export const AdminOrgStructurePage = () => {
                     <div className="p-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between">
                         <div>
                             <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                Daftar Departemen & Approval Bertingkat ({filteredDepartments.length} Departemen)
+                                Daftar Departemen & Approval Bertingkat ({departmentsData?.count ?? filteredDepartments.length} Departemen)
                             </span>
                         </div>
                         <Button onClick={openAddDept} size="sm" className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold">
@@ -568,6 +607,18 @@ export const AdminOrgStructurePage = () => {
                             </table>
                         </div>
                     )}
+                    {departmentsData?.count !== undefined && departmentsData.count > 0 && (
+                        <Pagination
+                            currentPage={deptPage}
+                            pageSize={deptPageSize}
+                            totalCount={departmentsData.count}
+                            onPageChange={setDeptPage}
+                            onPageSizeChange={(size) => {
+                                setDeptPageSize(size);
+                                setDeptPage(1);
+                            }}
+                        />
+                    )}
                 </Card>
             )}
 
@@ -579,7 +630,7 @@ export const AdminOrgStructurePage = () => {
                     <div className="p-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between">
                         <div>
                             <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                Daftar Requestor ({filteredNodes.length})
+                                Daftar Requestor ({orgStructuresData?.count ?? filteredNodes.length})
                             </span>
                             <p className="text-xs text-slate-500 mt-0.5">
                                 Requestor yang ditambahkan akan otomatis mengikuti hirarki approver departemennya saat mengajukan approval.
@@ -654,6 +705,18 @@ export const AdminOrgStructurePage = () => {
                                 </tbody>
                             </table>
                         </div>
+                    )}
+                    {orgStructuresData?.count !== undefined && orgStructuresData.count > 0 && (
+                        <Pagination
+                            currentPage={orgPage}
+                            pageSize={orgPageSize}
+                            totalCount={orgStructuresData.count}
+                            onPageChange={setOrgPage}
+                            onPageSizeChange={(size) => {
+                                setOrgPageSize(size);
+                                setOrgPage(1);
+                            }}
+                        />
                     )}
                 </Card>
             )}
@@ -833,7 +896,7 @@ export const AdminOrgStructurePage = () => {
                                 onChange={(e) => setMappingFormData({ ...mappingFormData, department: e.target.value })}
                                 options={[
                                     { value: '', label: '-- Pilih Departemen --' },
-                                    ...departments.map((d: any) => ({ value: d.id, label: `${d.name} (${d.code})` }))
+                                    ...allDepartments.map((d: any) => ({ value: d.id, label: `${d.name} (${d.code})` }))
                                 ]}
                                 required
                             />
