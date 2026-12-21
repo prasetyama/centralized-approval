@@ -301,25 +301,27 @@ class WorkflowEngine:
 
 
     @staticmethod
-    def get_org_approval_chain(requester, company_code=None):
+    def get_org_approval_chain(requester, company_code=None, target_department=None):
         """
-        Resolve the approval hierarchy chain for REQ_DEPT_HEAD based on the requester's Department
-        approvers (Approver 1 -> Approver 2 -> Approver 3).
-        Falls back to reports_to traversal if Department approvers are not configured.
+        Resolve the approval hierarchy chain for REQ_DEPT_HEAD based on the target_department
+        (or requester's Department if target_department is not provided):
+        approvers (Approver 1 -> Approver 2 -> Approver 3),
+        falling back to reports_to traversal in aw_organization_structure.
         Returns a list of dicts: [{'user': User, 'title': str, 'level_order': int, 'is_dept_head': bool}]
         """
-        if not requester:
+        if not requester and not target_department:
             return []
 
-        # 1. Look up the requester's department
-        req_org = OrganizationStructure.objects.filter(user=requester).select_related('department', 'company').first()
-        dept = None
-        if req_org and req_org.department:
-            dept = req_org.department
-        elif hasattr(requester, 'department') and requester.department:
-            dept = Department.objects.filter(
-                Q(name=requester.department) | Q(code=requester.department)
-            ).first()
+        # 1. Look up the department (explicit target_department overrides requester's department)
+        req_org = OrganizationStructure.objects.filter(user=requester).select_related('department', 'company').first() if requester else None
+        dept = target_department
+        if not dept:
+            if req_org and req_org.department:
+                dept = req_org.department
+            elif requester and hasattr(requester, 'department') and requester.department:
+                dept = Department.objects.filter(
+                    Q(name=requester.department) | Q(code=requester.department)
+                ).first()
 
         # 2. Check simplified department approvers (approver_1, approver_2, approver_3)
         if dept and (dept.approver_1 or dept.approver_2 or dept.approver_3):
@@ -336,7 +338,7 @@ class WorkflowEngine:
                 if not app_user:
                     continue
                 # If requester is one of the approvers, skip this step so they don't approve their own request
-                if app_user.id == requester.id:
+                if requester and app_user.id == requester.id:
                     continue
                 if any(link['user'].id == app_user.id for link in chain):
                     continue
@@ -354,7 +356,6 @@ class WorkflowEngine:
         # 3. Fallback: Traverse legacy reports_to hierarchy in OrganizationStructure
         chain = []
         visited = set()
-        current_user = requester
 
         # Determine company filter
         company = None
@@ -362,6 +363,29 @@ class WorkflowEngine:
             company = Company.objects.filter(code=company_code).first()
         if not company and req_org and req_org.company:
             company = req_org.company
+
+        if target_department:
+            start_qs = OrganizationStructure.objects.filter(
+                department=target_department,
+                user__is_active=True,
+            ).select_related('user', 'reports_to', 'department', 'company').order_by('level_order', 'id')
+            if company:
+                start_qs = start_qs.filter(company=company)
+            start_node = start_qs.first()
+            if not start_node:
+                return []
+            current_user = start_node.user
+            if start_node.user.is_approver and (not requester or start_node.user.id != requester.id):
+                chain.append({
+                    'user': start_node.user,
+                    'title': start_node.position_title or (start_node.user.get_full_name() or start_node.user.username),
+                    'level_order': start_node.level_order or 1,
+                    'is_dept_head': start_node.is_dept_head,
+                })
+                if start_node.is_dept_head:
+                    return chain
+        else:
+            current_user = requester
 
         while current_user and current_user.id not in visited:
             visited.add(current_user.id)
@@ -490,10 +514,29 @@ class WorkflowEngine:
     #     return chain
 
     @staticmethod
+    def _resolve_department(department_value):
+        """Resolve a Department instance from an ID, code, or name."""
+        if not department_value:
+            return None
+        if isinstance(department_value, Department):
+            return department_value
+
+        raw = str(department_value).strip()
+        if not raw:
+            return None
+
+        dept = None
+        if raw.isdigit():
+            dept = Department.objects.filter(id=int(raw)).first()
+        if not dept:
+            dept = Department.objects.filter(Q(code__iexact=raw) | Q(name__iexact=raw)).first()
+        return dept
+
+    @staticmethod
     @transaction.atomic
     def submit_request(module_code, workflow_id, requester, title, payload,
-                       description='', priority='MEDIUM', reference_id='', 
-                       division_id=None, ip_address=None, watcher_ids=None):
+                       description='', priority='MEDIUM', reference_id='',
+                       division_id=None, department=None, ip_address=None, watcher_ids=None):
         """
         Submit a new approval request from any module.
         Creates the ApprovalRequest and generates all ApprovalStep instances
@@ -520,6 +563,16 @@ class WorkflowEngine:
 
         if not step_defs.exists():
             raise ValidationError("Workflow has no step definitions configured.")
+
+        dept_param = department
+        if (not dept_param) and isinstance(payload, dict) and (workflow.id == 15 or 'pik' in (module.code or '').lower()):
+            dept_param = payload.get('department')
+
+        override_target_dept = None
+        if dept_param is not None and str(dept_param).strip():
+            override_target_dept = WorkflowEngine._resolve_department(dept_param)
+            if not override_target_dept:
+                raise ValidationError(f"Department '{dept_param}' not found.")
 
         # Create the approval request
         is_test_req = bool(
@@ -549,7 +602,11 @@ class WorkflowEngine:
             if step_def.approver_type in (WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD, WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD):
                 company_code = payload.get('company_code')
                 if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD:
-                    org_chain = WorkflowEngine.get_org_approval_chain(requester, company_code=company_code)
+                    org_chain = WorkflowEngine.get_org_approval_chain(
+                        requester,
+                        company_code=company_code,
+                        target_department=override_target_dept,
+                    )
                 else:
                     purch_dept = step_def.target_department or Department.objects.filter(
                         Q(code__in=['DEPT_PURCHASING', 'PURCHASING', 'PROC', 'PURCH']) |
@@ -586,6 +643,7 @@ class WorkflowEngine:
                             approver_type=step_def.approver_type,
                             assigned_to=link['user'],
                             user_required=link['user'],
+                            target_department=(override_target_dept if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD else step_def.target_department),
                             required_inputs=req_inputs,
                             allow_adhoc=(step_def.allow_adhoc if idx == len(org_chain) - 1 else False),
                             adhoc_user=(step_def.adhoc_user if (step_def.allow_adhoc and idx == len(org_chain) - 1) else None),
@@ -597,10 +655,13 @@ class WorkflowEngine:
                     # Fallback to single Dept Head
                     assignee = None
                     if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD:
-                        req_org = OrganizationStructure.objects.filter(user=requester).select_related('department', 'department__dept_head').first()
-                        dept = req_org.department if req_org else None
-                        if not dept and hasattr(requester, 'department') and requester.department:
-                            dept = Department.objects.filter(Q(name=requester.department) | Q(code=requester.department)).first()
+                        if override_target_dept:
+                            dept = override_target_dept
+                        else:
+                            req_org = OrganizationStructure.objects.filter(user=requester).select_related('department', 'department__dept_head').first()
+                            dept = req_org.department if req_org else None
+                            if not dept and hasattr(requester, 'department') and requester.department:
+                                dept = Department.objects.filter(Q(name=requester.department) | Q(code=requester.department)).first()
                         if dept:
                             assignee = dept.approver_2 or dept.approver_1 or dept.dept_head
                         else:
@@ -636,6 +697,7 @@ class WorkflowEngine:
                         name=step_def.name,
                         approver_type=step_def.approver_type,
                         assigned_to=assignee,
+                        target_department=(override_target_dept if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQ_DEPT_HEAD else step_def.target_department),
                         required_inputs=req_inputs,
                         allow_adhoc=step_def.allow_adhoc,
                         adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
@@ -668,8 +730,14 @@ class WorkflowEngine:
                     else:
                         assignee = User.objects.filter(Q(org_positions__department__name__icontains='Finance') | Q(user_roles__role__code__icontains='FINANCE'), is_active=True, is_approver=True).distinct().first()
                 elif step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
-                    if step_def.target_department and step_def.role_required:
-                        assignee = User.objects.filter(org_positions__department=step_def.target_department, user_roles__role=step_def.role_required, is_active=True, is_approver=True).distinct().first()
+                    effective_target_dept = override_target_dept or step_def.target_department
+                    if effective_target_dept and step_def.role_required:
+                        assignee = User.objects.filter(
+                            org_positions__department=effective_target_dept,
+                            user_roles__role=step_def.role_required,
+                            is_active=True,
+                            is_approver=True
+                        ).distinct().first()
                 else:
                     assignee_qs = User.objects.filter(user_roles__role=step_def.role_required, is_active=True, is_approver=True)
                     if division_id: assignee_qs = assignee_qs.filter(division=division_id)
@@ -684,6 +752,11 @@ class WorkflowEngine:
                 step_status = ApprovalStep.StepStatus.WAITING
 
             if step_status != ApprovalStep.StepStatus.ADDITIONAL:
+                step_target_dept = (
+                    (override_target_dept or step_def.target_department)
+                    if step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE
+                    else step_def.target_department
+                )
                 ApprovalStep.objects.create(
                     request=approval_request,
                     step_order=current_step_order,
@@ -692,7 +765,7 @@ class WorkflowEngine:
                     assigned_to=assignee,
                     role_required=step_def.role_required,
                     user_required=assignee if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR else step_def.user_required,
-                    target_department=step_def.target_department,
+                    target_department=step_target_dept,
                     required_inputs=step_def.required_inputs,
                     allow_adhoc=step_def.allow_adhoc,
                     adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
