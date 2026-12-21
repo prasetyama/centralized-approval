@@ -1,5 +1,5 @@
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { Users, UserPlus, Shield, Building, Edit2, Trash2, Search, Filter, ArrowLeft } from 'lucide-react';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { Users, UserPlus, Shield, Building, Edit2, Trash2, Search, Filter, ArrowLeft, UploadCloud, X, Loader2 } from 'lucide-react';
 import api from '@/services/api';
 import { Card } from '@/components/atoms/Card';
 import { Button } from '@/components/atoms/Button';
@@ -15,8 +15,11 @@ import {
 } from '@/components/atoms/Table';
 import { useState, useEffect } from 'react';
 import { UserForm } from '@/components/organisms/UserForm';
+import { useToast } from '@/context/ToastContext';
 
 export const AdminUserPage = () => {
+    const queryClient = useQueryClient();
+    const { addToast } = useToast();
     const [search, setSearch] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [page, setPage] = useState(1);
@@ -24,6 +27,11 @@ export const AdminUserPage = () => {
 
     const [isAdding, setIsAdding] = useState(false);
     const [editingUser, setEditingUser] = useState<any>(null);
+    const [showImportModal, setShowImportModal] = useState(false);
+    const [importFile, setImportFile] = useState<File | null>(null);
+    const [defaultPassword, setDefaultPassword] = useState('Delfi@2026');
+    const [isImporting, setIsImporting] = useState(false);
+    const [importStats, setImportStats] = useState<any>(null);
 
     // Debounce search input
     useEffect(() => {
@@ -70,6 +78,9 @@ export const AdminUserPage = () => {
                     <p className="mt-1 text-slate-500">Manage system users, roles, and department assignments.</p>
                 </div>
                 <div className="flex gap-3">
+                    <Button variant="outline" className="gap-2" onClick={() => { setImportStats(null); setImportFile(null); setShowImportModal(true); }}>
+                        <UploadCloud size={16} /> Import User Matrix
+                    </Button>
                     <Button variant="outline" className="gap-2">
                         <Shield size={16} /> Manage Roles
                     </Button>
@@ -207,6 +218,111 @@ export const AdminUserPage = () => {
                     />
                 )}
             </Card>
+
+            {showImportModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                    <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-5">
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div>
+                                <h3 className="text-lg font-bold text-slate-900">Import User Matrix</h3>
+                                <p className="text-xs text-slate-500">
+                                    Sinkronisasi otomatis ke SSO (User Matrix & module APPROVAL) dan Approval Hub (aw_user & aw_organization_structure).
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowImportModal(false)}
+                                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                    File Sheet (.csv atau .xlsx, maks 5 MB) *
+                                </label>
+                                <input
+                                    type="file"
+                                    accept=".csv,.xlsx"
+                                    onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-slate-700"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                    Default Password untuk User Baru (min. 6 karakter)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={defaultPassword}
+                                    onChange={(e) => setDefaultPassword(e.target.value)}
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                                />
+                            </div>
+
+                            {importStats && (
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 space-y-1">
+                                    <p className="font-bold">Import Berhasil:</p>
+                                    <p>• Baris aktif diproses: <strong>{importStats.rows_processed}</strong> (diabaikan Active=0: <strong>{importStats.skipped_inactive}</strong>)</p>
+                                    <p>• User dibuat: <strong>{importStats.users_created}</strong>, diperbarui: <strong>{importStats.users_updated}</strong></p>
+                                    <p>• Department disinkronkan: <strong>{importStats.departments_synced}</strong></p>
+                                    <p>• Mapping aw_organization_structure: <strong>{importStats.org_mappings_synced}</strong></p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowImportModal(false)}
+                                disabled={isImporting}
+                            >
+                                Tutup
+                            </Button>
+                            <Button
+                                type="button"
+                                disabled={!importFile || isImporting}
+                                onClick={async () => {
+                                    if (!importFile) return;
+                                    const ext = importFile.name.split('.').pop()?.toLowerCase();
+                                    if (!ext || !['csv', 'xlsx'].includes(ext)) {
+                                        addToast('Hanya file .csv atau .xlsx yang diizinkan.', 'error');
+                                        return;
+                                    }
+                                    if (importFile.size > 5 * 1024 * 1024) {
+                                        addToast('Ukuran file maksimal 5 MB.', 'error');
+                                        return;
+                                    }
+                                    setIsImporting(true);
+                                    try {
+                                        const formData = new FormData();
+                                        formData.append('file', importFile);
+                                        formData.append('default_password', defaultPassword);
+                                        const res: any = await api.post('/admin/users/import-matrix/', formData, {
+                                            headers: { 'Content-Type': 'multipart/form-data' },
+                                        });
+                                        setImportStats(res?.data || null);
+                                        addToast('User Matrix berhasil di-import ke SSO & Approval Hub.', 'success');
+                                        queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+                                    } catch (err: any) {
+                                        const msg = err?.response?.data?.message || err?.message || 'Gagal mengimport file.';
+                                        addToast(msg, 'error');
+                                    } finally {
+                                        setIsImporting(false);
+                                    }
+                                }}
+                            >
+                                {isImporting ? <Loader2 size={16} className="animate-spin mr-2" /> : <UploadCloud size={16} className="mr-2" />}
+                                Import Sekarang
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

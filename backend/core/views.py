@@ -1173,6 +1173,62 @@ class UserViewSet(viewsets.ModelViewSet):
             return UserListSerializer
         return UserDetailSerializer
 
+    @action(detail=False, methods=['post'], url_path='import-matrix')
+    def import_matrix(self, request):
+        """
+        Admin-only endpoint to import a CSV/XLSX user matrix into both SSO tables
+        and Approval Hub (aw_user, aw_department, aw_organization_structure).
+        """
+        user = request.user
+        token_payload = request.auth if isinstance(request.auth, dict) else {}
+        module_roles = token_payload.get('module_roles') or {}
+        sso_mod_role = str(
+            module_roles.get('approval') or module_roles.get('APPROVAL') or ''
+        ).lower()
+        sso_global_role = str(token_payload.get('role') or '').lower()
+        has_admin_role = (
+            user.is_superuser
+            or user.is_staff
+            or sso_mod_role == 'admin'
+            or sso_global_role in ('admin', 'superadmin')
+            or user.user_roles.filter(role__code__in=['ADMIN', 'SUPERADMIN']).exists()
+        )
+        if not has_admin_role:
+            return Response(
+                {'success': False, 'message': 'Forbidden: Only Admin users can import user matrix.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        uploaded_file = request.FILES.get('file')
+        if not uploaded_file:
+            return Response(
+                {'success': False, 'message': 'No file uploaded. Please attach a .csv or .xlsx file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        default_password = (request.data.get('default_password') or 'Delfi@2026').strip()
+        if len(default_password) < 6:
+            return Response(
+                {'success': False, 'message': 'Default password must be at least 6 characters.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from core.services.user_matrix_import import import_user_matrix_file
+        try:
+            stats = import_user_matrix_file(uploaded_file, default_password=default_password)
+        except ValidationError as exc:
+            msg = exc.detail[0] if isinstance(exc.detail, list) and exc.detail else str(exc.detail)
+            return Response({'success': False, 'message': str(msg)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            {
+                'success': True,
+                'message': 'User matrix imported successfully.',
+                'data': stats,
+            },
+            status=status.HTTP_200_OK,
+        )
+
 
 class WorkflowDefinitionViewSet(viewsets.ModelViewSet):
     """CRUD for WorkflowDefinitions (Admin)."""
