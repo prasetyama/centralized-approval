@@ -890,6 +890,13 @@ class SubmitRequestSerializer(serializers.Serializer):
         default='MEDIUM'
     )
     division_id = serializers.CharField(max_length=50, required=False, allow_null=True)
+    department = serializers.CharField(
+        max_length=150,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        help_text="Optional target department (ID, code, or name) for TARGET_DEPT_ROLE steps"
+    )
     reference_id = serializers.CharField(max_length=100, required=False, default='')
     watcher_ids = serializers.ListField(
         child=serializers.IntegerField(),
