@@ -1010,8 +1010,9 @@ class OrganizationStructureViewSet(viewsets.ModelViewSet):
     queryset = OrganizationStructure.objects.all().select_related('company', 'user', 'department', 'reports_to')
     serializer_class = OrganizationStructureSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filterset_fields = ['company', 'department', 'is_dept_head']
-    search_fields = ['position_title', 'user__username', 'company__name', 'department__name']
+    search_fields = ['position_title', 'user__username', 'user__first_name', 'user__last_name', 'company__name', 'department__name']
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):
@@ -1019,8 +1020,14 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all().select_related('company', 'approver_1', 'approver_2', 'approver_3', 'dept_head').prefetch_related('org_structures__user')
     serializer_class = DepartmentSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
     filterset_fields = ['company']
-    search_fields = ['name', 'code', 'company__name']
+    search_fields = [
+        'name', 'code', 'company__name',
+        'approver_1__username', 'approver_1__first_name', 'approver_1__last_name',
+        'approver_2__username', 'approver_2__first_name', 'approver_2__last_name',
+        'approver_3__username', 'approver_3__first_name', 'approver_3__last_name',
+    ]
 
     @action(detail=True, methods=['post'], url_path='assign-members')
     def assign_members(self, request, pk=None):
