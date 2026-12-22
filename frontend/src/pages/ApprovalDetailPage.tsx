@@ -568,7 +568,7 @@ export const ApprovalDetailPage = () => {
                     isApprover === true &&
                     !isLockedByOther &&
                     activeStep?.approver_type === 'REQUESTOR' &&
-                    (Number(detail?.workflow) === 15 || String(detail?.module_code || '').toLowerCase().includes('pik'))
+                    String(detail?.module_code || '').toLowerCase().includes('pik')
                 );
                 const isPikRevision = isPikSecondStage && Boolean(
                     detail?.payload?.jsa || detail?.payload?.jsea || lastRevisedLog
@@ -595,206 +595,206 @@ export const ApprovalDetailPage = () => {
                                 />
                             )}
 
-                    {(allAttachments.length > 0 || !!selectedQuotation) && (
-                        <Card className="border-slate-100 bg-white shadow-sm overflow-hidden p-6">
-                            <AttachmentList
-                                attachments={allAttachments}
-                                title="Attachment"
-                                selectedQuotation={selectedQuotation}
-                                hideActions={isRequestor}
-                            />
-                        </Card>
-                    )}
+                            {(allAttachments.length > 0 || !!selectedQuotation) && (
+                                <Card className="border-slate-100 bg-white shadow-sm overflow-hidden p-6">
+                                    <AttachmentList
+                                        attachments={allAttachments}
+                                        title="Attachment"
+                                        selectedQuotation={selectedQuotation}
+                                        hideActions={isRequestor}
+                                    />
+                                </Card>
+                            )}
 
-                    <Card className="border-slate-100 bg-white shadow-sm overflow-hidden">
-                        <CardHeader className="bg-slate-50/50 border-b border-slate-100 flex flex-row items-center gap-3">
-                            <History size={18} className="text-slate-400" />
-                            <CardTitle className="text-base uppercase tracking-wider text-slate-500 font-bold">Request Summary</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-6 mb-6">
-                            <div className="grid grid-cols-2 gap-8">
-                                <div className="space-y-4">
-                                    <div>
-                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Requester</p>
-                                        <p className="text-sm font-semibold text-slate-900">{detail.requester_name}</p>
-                                        <p className="text-xs text-slate-500">{detail.requester_email}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Module Source</p>
-                                        <p className="text-sm font-semibold text-slate-900">{detail.module_name}</p>
-                                    </div>
-                                </div>
-                                <div className="space-y-4">
-                                    <div>
-                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Current Location</p>
-                                        <div className="flex items-center gap-2 mt-1">
-                                            <Clock size={14} className="text-blue-500" />
-                                            <p className="text-sm font-bold text-blue-700">Step {detail.current_step} of {detail.workflow_name}</p>
+                            <Card className="border-slate-100 bg-white shadow-sm overflow-hidden">
+                                <CardHeader className="bg-slate-50/50 border-b border-slate-100 flex flex-row items-center gap-3">
+                                    <History size={18} className="text-slate-400" />
+                                    <CardTitle className="text-base uppercase tracking-wider text-slate-500 font-bold">Request Summary</CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-6 mb-6">
+                                    <div className="grid grid-cols-2 gap-8">
+                                        <div className="space-y-4">
+                                            <div>
+                                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Requester</p>
+                                                <p className="text-sm font-semibold text-slate-900">{detail.requester_name}</p>
+                                                <p className="text-xs text-slate-500">{detail.requester_email}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Module Source</p>
+                                                <p className="text-sm font-semibold text-slate-900">{detail.module_name}</p>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-4">
+                                            <div>
+                                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Current Location</p>
+                                                <div className="flex items-center gap-2 mt-1">
+                                                    <Clock size={14} className="text-blue-500" />
+                                                    <p className="text-sm font-bold text-blue-700">Step {detail.current_step} of {detail.workflow_name}</p>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Priority</p>
+                                                <Badge variant={detail.priority === 'URGENT' ? 'error' : 'secondary'}>{detail.priority}</Badge>
+                                            </div>
                                         </div>
                                     </div>
-                                    <div>
-                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Priority</p>
-                                        <Badge variant={detail.priority === 'URGENT' ? 'error' : 'secondary'}>{detail.priority}</Badge>
+                                    <div className="mt-8 pt-8 border-t border-slate-100">
+                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Internal Description</p>
+                                        <p className="text-sm text-slate-600 leading-relaxed italic">
+                                            {detail.description || 'No description provided.'}
+                                        </p>
                                     </div>
-                                </div>
-                            </div>
-                            <div className="mt-8 pt-8 border-t border-slate-100">
-                                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Internal Description</p>
-                                <p className="text-sm text-slate-600 leading-relaxed italic">
-                                    {detail.description || 'No description provided.'}
-                                </p>
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <div className="space-y-8">
-                    <Card className="shadow-lg border-slate-100 bg-white overflow-hidden">
-                        <div className="flex border-b border-slate-100">
-                            <button
-                                onClick={() => setActiveTab('timeline')}
-                                className={`flex-1 py-4 text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'timeline'
-                                    ? 'text-indigo-600 bg-indigo-50/30 border-b-2 border-indigo-600'
-                                    : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
-                                    }`}
-                            >
-                                <ListTodo size={18} />
-                                Approvals
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('discussion')}
-                                className={`flex-1 py-4 text-sm font-bold flex items-center justify-center gap-2 transition-all relative ${activeTab === 'discussion'
-                                    ? 'text-indigo-600 bg-indigo-50/30 border-b-2 border-indigo-600'
-                                    : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
-                                    }`}
-                            >
-                                <MessageSquare size={18} />
-                                Discussion
-                                {detail.feedbacks?.length > 0 && (
-                                    <span className="absolute top-3 right-4 bg-indigo-600 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
-                                        {detail.feedbacks.length}
-                                    </span>
-                                )}
-                            </button>
-                            <button
-                                onClick={() => setActiveTab('activity')}
-                                className={`flex-1 py-4 text-sm font-bold flex items-center justify-center gap-2 transition-all relative ${activeTab === 'activity'
-                                    ? 'text-indigo-600 bg-indigo-50/30 border-b-2 border-indigo-600'
-                                    : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
-                                    }`}
-                            >
-                                <History size={18} />
-                                Activity Log
-                            </button>
+                                </CardContent>
+                            </Card>
                         </div>
-                        <CardContent className="p-0">
-                            {activeTab === 'timeline' ? (
-                                <div className="p-6 max-h-[500px] overflow-y-auto">
-                                    <Timeline
-                                        steps={detail.steps}
-                                        currentStep={detail.current_step}
-                                        hideAttachmentActions={isRequestor}
-                                    />
+
+                        <div className="space-y-8">
+                            <Card className="shadow-lg border-slate-100 bg-white overflow-hidden">
+                                <div className="flex border-b border-slate-100">
+                                    <button
+                                        onClick={() => setActiveTab('timeline')}
+                                        className={`flex-1 py-4 text-sm font-bold flex items-center justify-center gap-2 transition-all ${activeTab === 'timeline'
+                                            ? 'text-indigo-600 bg-indigo-50/30 border-b-2 border-indigo-600'
+                                            : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+                                            }`}
+                                    >
+                                        <ListTodo size={18} />
+                                        Approvals
+                                    </button>
+                                    <button
+                                        onClick={() => setActiveTab('discussion')}
+                                        className={`flex-1 py-4 text-sm font-bold flex items-center justify-center gap-2 transition-all relative ${activeTab === 'discussion'
+                                            ? 'text-indigo-600 bg-indigo-50/30 border-b-2 border-indigo-600'
+                                            : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+                                            }`}
+                                    >
+                                        <MessageSquare size={18} />
+                                        Discussion
+                                        {detail.feedbacks?.length > 0 && (
+                                            <span className="absolute top-3 right-4 bg-indigo-600 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                                                {detail.feedbacks.length}
+                                            </span>
+                                        )}
+                                    </button>
+                                    <button
+                                        onClick={() => setActiveTab('activity')}
+                                        className={`flex-1 py-4 text-sm font-bold flex items-center justify-center gap-2 transition-all relative ${activeTab === 'activity'
+                                            ? 'text-indigo-600 bg-indigo-50/30 border-b-2 border-indigo-600'
+                                            : 'text-slate-400 hover:text-slate-600 hover:bg-slate-50'
+                                            }`}
+                                    >
+                                        <History size={18} />
+                                        Activity Log
+                                    </button>
                                 </div>
-                            ) : activeTab === 'activity' ? (
-                                <div className="p-6 max-h-[500px] overflow-y-auto bg-slate-50/30">
-                                    <ActivityTimeline
-                                        logs={detail.audit_logs || []}
-                                    />
-                                </div>
-                            ) : (
-                                <div className="p-6 space-y-8">
-                                    <FeedbackForm
-                                        onSubmit={async (content, mentionedUserId) => { await feedbackMutation.mutateAsync({ content, mentionedUserId }); }}
-                                        isLoading={feedbackMutation.isPending}
-                                    />
-                                    <div className="pt-6 border-t border-slate-100 max-h-[400px] overflow-y-auto">
-                                        <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
-                                            Feedback
-                                            <Badge variant="secondary" className="rounded-full h-5 min-w-[20px] flex items-center justify-center p-0">
-                                                {detail.feedbacks?.length || 0}
-                                            </Badge>
-                                        </h3>
-                                        <FeedbackList
-                                            feedbacks={detail.feedbacks || []}
-                                        />
+                                <CardContent className="p-0">
+                                    {activeTab === 'timeline' ? (
+                                        <div className="p-6 max-h-[500px] overflow-y-auto">
+                                            <Timeline
+                                                steps={detail.steps}
+                                                currentStep={detail.current_step}
+                                                hideAttachmentActions={isRequestor}
+                                            />
+                                        </div>
+                                    ) : activeTab === 'activity' ? (
+                                        <div className="p-6 max-h-[500px] overflow-y-auto bg-slate-50/30">
+                                            <ActivityTimeline
+                                                logs={detail.audit_logs || []}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div className="p-6 space-y-8">
+                                            <FeedbackForm
+                                                onSubmit={async (content, mentionedUserId) => { await feedbackMutation.mutateAsync({ content, mentionedUserId }); }}
+                                                isLoading={feedbackMutation.isPending}
+                                            />
+                                            <div className="pt-6 border-t border-slate-100 max-h-[400px] overflow-y-auto">
+                                                <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+                                                    Feedback
+                                                    <Badge variant="secondary" className="rounded-full h-5 min-w-[20px] flex items-center justify-center p-0">
+                                                        {detail.feedbacks?.length || 0}
+                                                    </Badge>
+                                                </h3>
+                                                <FeedbackList
+                                                    feedbacks={detail.feedbacks || []}
+                                                />
+                                            </div>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+
+                            {detail?.status === 'IN_PROGRESS' && isLockedByOther && (
+                                <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-sm flex items-start gap-3 animate-in fade-in">
+                                    <Lock size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                                    <div className="space-y-1">
+                                        <p className="text-sm font-bold text-amber-900">
+                                            Being opened by {stepLockedByName || stepLockedByEmail || 'User Lain'}
+                                        </p>
+                                        <p className="text-xs text-amber-800 leading-relaxed">
+                                            The action button cannot be used because this document is currently being opened/processed by <strong>{stepLockedByName || stepLockedByEmail}</strong>. The page will automatically reopen once that user has finished or refresh the page manually.
+                                        </p>
                                     </div>
                                 </div>
                             )}
-                        </CardContent>
-                    </Card>
 
-                    {detail?.status === 'IN_PROGRESS' && isLockedByOther && (
-                        <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4 text-amber-900 shadow-sm flex items-start gap-3 animate-in fade-in">
-                            <Lock size={18} className="text-amber-600 shrink-0 mt-0.5" />
-                            <div className="space-y-1">
-                                <p className="text-sm font-bold text-amber-900">
-                                    Being opened by {stepLockedByName || stepLockedByEmail || 'User Lain'}
-                                </p>
-                                <p className="text-xs text-amber-800 leading-relaxed">
-                                    The action button cannot be used because this document is currently being opened/processed by <strong>{stepLockedByName || stepLockedByEmail}</strong>. The page will automatically reopen once that user has finished or refresh the page manually.
-                                </p>
-                            </div>
+                            {detail?.status === 'IN_PROGRESS' && isApprover && isLockedByMe && isSharedTeamStep && (
+                                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-emerald-900 shadow-sm flex items-start gap-3 animate-in fade-in">
+                                    <ShieldCheck size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-bold text-emerald-900">
+                                            Locked Temporarily for you
+                                        </p>
+                                        <p className="text-[11px] text-emerald-800 leading-relaxed">
+                                            Other team members will see that you have this submission open, which prevents duplicate approvals.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {!isPikSecondStage && (
+                                <ActionButtons
+                                    requestId={detail.id}
+                                    onApprove={async (comments, dlvdate, step_data) => { await actionMutation.mutateAsync({ action: 'approve', comments, dlvdate, step_data }); }}
+                                    onReject={async (comments) => { await actionMutation.mutateAsync({ action: 'reject', comments }); }}
+                                    onRevise={async (comments) => { await actionMutation.mutateAsync({ action: 'revise', comments }); }}
+                                    isLoading={actionMutation.isPending}
+                                    canAction={isApprover === true && !isLockedByOther}
+                                    canRevise={canRevise && !isLockedByOther}
+                                    isBeforeQuotationStep={isBeforeQuotationStep}
+                                    isWatcher={isWatcher}
+                                    isRequestor={isRequestor}
+                                    showDlvDateForm={showDlvDateForm}
+                                    requiredInputs={activeStep?.required_inputs || []}
+                                    approverType={activeStep?.approver_type}
+                                    isDeptHeadStep={Boolean(activeStep?.name?.toLowerCase().includes('head') || activeStep?.name?.toLowerCase().includes('dept head'))}
+                                    availableQuotations={availableQuotations}
+                                    selectedQuotation={selectedQuotation}
+                                    initialPrNumber={activeStep?.step_data?.pr_number || detail?.payload?.pr_number || ''}
+                                    initialPoNumber={activeStep?.step_data?.po_number || detail?.payload?.po_number || ''}
+                                    initialQuotations={Array.isArray(activeStep?.step_data?.quotation) ? activeStep.step_data.quotation : (Array.isArray(detail?.payload?.quotation) ? detail.payload.quotation : [])}
+                                    allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
+                                    adhocUserId={activeStep?.adhoc_user}
+                                    adhocUserName={activeStep?.adhoc_user_name}
+                                    workflowId={detail?.workflow}
+                                />
+                            )}
+
+                            {isWatcher && (
+                                <div className="rounded-xl bg-indigo-50/50 p-4 border border-indigo-100 text-sm text-indigo-700 font-medium flex gap-3">
+                                    <Eye size={18} className="shrink-0" />
+                                    <p>You are viewing this request as a <strong>Watcher</strong>. You have read-only access and cannot perform approval actions.</p>
+                                </div>
+                            )}
+
+                            {!isApprover && detail.status === 'IN_PROGRESS' && !isWatcher && (
+                                <div className="rounded-xl bg-blue-50/50 p-4 border border-blue-100 text-sm text-blue-700 font-medium flex gap-3">
+                                    <Clock size={18} className="shrink-0" />
+                                    <p>This request is currently with another approver. You can take action when it reaches your step.</p>
+                                </div>
+                            )}
                         </div>
-                    )}
-
-                    {detail?.status === 'IN_PROGRESS' && isApprover && isLockedByMe && isSharedTeamStep && (
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-emerald-900 shadow-sm flex items-start gap-3 animate-in fade-in">
-                            <ShieldCheck size={18} className="text-emerald-600 shrink-0 mt-0.5" />
-                            <div className="space-y-0.5">
-                                <p className="text-xs font-bold text-emerald-900">
-                                    Locked Temporarily for you
-                                </p>
-                                <p className="text-[11px] text-emerald-800 leading-relaxed">
-                                    Other team members will see that you have this submission open, which prevents duplicate approvals.
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {!isPikSecondStage && (
-                        <ActionButtons
-                            requestId={detail.id}
-                            onApprove={async (comments, dlvdate, step_data) => { await actionMutation.mutateAsync({ action: 'approve', comments, dlvdate, step_data }); }}
-                            onReject={async (comments) => { await actionMutation.mutateAsync({ action: 'reject', comments }); }}
-                            onRevise={async (comments) => { await actionMutation.mutateAsync({ action: 'revise', comments }); }}
-                            isLoading={actionMutation.isPending}
-                            canAction={isApprover === true && !isLockedByOther}
-                            canRevise={canRevise && !isLockedByOther}
-                            isBeforeQuotationStep={isBeforeQuotationStep}
-                            isWatcher={isWatcher}
-                            isRequestor={isRequestor}
-                            showDlvDateForm={showDlvDateForm}
-                            requiredInputs={activeStep?.required_inputs || []}
-                            approverType={activeStep?.approver_type}
-                            isDeptHeadStep={Boolean(activeStep?.name?.toLowerCase().includes('head') || activeStep?.name?.toLowerCase().includes('dept head'))}
-                            availableQuotations={availableQuotations}
-                            selectedQuotation={selectedQuotation}
-                            initialPrNumber={activeStep?.step_data?.pr_number || detail?.payload?.pr_number || ''}
-                            initialPoNumber={activeStep?.step_data?.po_number || detail?.payload?.po_number || ''}
-                            initialQuotations={Array.isArray(activeStep?.step_data?.quotation) ? activeStep.step_data.quotation : (Array.isArray(detail?.payload?.quotation) ? detail.payload.quotation : [])}
-                            allowAdhoc={Boolean(activeStep?.allow_adhoc && !activeStep?.is_adhoc)}
-                            adhocUserId={activeStep?.adhoc_user}
-                            adhocUserName={activeStep?.adhoc_user_name}
-                            workflowId={detail?.workflow}
-                        />
-                    )}
-
-                    {isWatcher && (
-                        <div className="rounded-xl bg-indigo-50/50 p-4 border border-indigo-100 text-sm text-indigo-700 font-medium flex gap-3">
-                            <Eye size={18} className="shrink-0" />
-                            <p>You are viewing this request as a <strong>Watcher</strong>. You have read-only access and cannot perform approval actions.</p>
-                        </div>
-                    )}
-
-                    {!isApprover && detail.status === 'IN_PROGRESS' && !isWatcher && (
-                        <div className="rounded-xl bg-blue-50/50 p-4 border border-blue-100 text-sm text-blue-700 font-medium flex gap-3">
-                            <Clock size={18} className="shrink-0" />
-                            <p>This request is currently with another approver. You can take action when it reaches your step.</p>
-                        </div>
-                    )}
-                </div>
-            </div>
+                    </div>
                 );
             })()}
 
