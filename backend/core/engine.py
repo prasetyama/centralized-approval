@@ -755,10 +755,9 @@ class WorkflowEngine:
                     else:
                         assignee = User.objects.filter(Q(org_positions__department__name__icontains='Finance') | Q(user_roles__role__code__icontains='FINANCE'), is_active=True, is_approver=True).distinct().first()
                 elif step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
-                    effective_target_dept = override_target_dept or step_def.target_department
-                    if effective_target_dept and step_def.role_required:
+                    if step_def.target_department and step_def.role_required:
                         assignee = User.objects.filter(
-                            org_positions__department=effective_target_dept,
+                            org_positions__department=step_def.target_department,
                             user_roles__role=step_def.role_required,
                             is_active=True,
                             is_approver=True
@@ -778,11 +777,6 @@ class WorkflowEngine:
                 step_status = ApprovalStep.StepStatus.WAITING
 
             if step_status != ApprovalStep.StepStatus.ADDITIONAL:
-                step_target_dept = (
-                    (override_target_dept or step_def.target_department)
-                    if step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE
-                    else step_def.target_department
-                )
                 ApprovalStep.objects.create(
                     request=approval_request,
                     step_order=current_step_order,
@@ -791,7 +785,7 @@ class WorkflowEngine:
                     assigned_to=assignee,
                     role_required=step_def.role_required,
                     user_required=assignee if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR else step_def.user_required,
-                    target_department=step_target_dept,
+                    target_department=step_def.target_department,
                     required_inputs=step_def.required_inputs,
                     allow_adhoc=step_def.allow_adhoc,
                     adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
