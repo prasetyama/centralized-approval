@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ShoppingCart, Wallet, Users, FileText, Info } from 'lucide-react';
+import { ShoppingCart, Wallet, Users, FileText, Info, ShieldAlert, Flame, BellOff, ClipboardCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/atoms/Card';
 import { Badge } from '@/components/atoms/Badge';
 import { formatCurrency } from '@/lib/utils';
@@ -265,6 +265,165 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
         </div>
     );
 
+    const isPikModule = String(moduleCode || '').toUpperCase().includes('PIK');
+
+    const formatFieldLabel = (key: string) =>
+        key
+            .replace(/_/g, ' ')
+            .replace(/([a-z])([A-Z])/g, '$1 $2')
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const renderDynamicEntries = (obj: Record<string, any>, skipKeys: Set<string> = new Set()) => {
+        if (!obj || typeof obj !== 'object') return null;
+        const entries = Object.entries(obj).filter(
+            ([k, v]) => !skipKeys.has(k) && v !== null && v !== undefined && v !== '' && typeof v !== 'object'
+        );
+        if (entries.length === 0) return null;
+        return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {entries.map(([key, value]) => (
+                    <div key={key} className="space-y-1">
+                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            {formatFieldLabel(key)}
+                        </p>
+                        <p className="text-sm font-medium text-slate-900 break-words">
+                            {typeof value === 'boolean' ? (
+                                <Badge variant={value ? 'success' : 'secondary'}>{value ? 'Ya' : 'Tidak'}</Badge>
+                            ) : (
+                                String(value)
+                            )}
+                        </p>
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
+    const renderPik = () => {
+        const safePayload = payload || {};
+        const jseaData = safePayload.jsea || safePayload.jsa;
+        const hwpData = safePayload.hwp;
+        const pipaData = safePayload.pipa;
+
+        const reservedKeys = new Set([
+            'jsa',
+            'jsea',
+            'hwp',
+            'pipa',
+            'is_hot_work',
+            'is_alarm_deactivation',
+            'reference_id',
+            'transaction_id',
+        ]);
+
+        const jseaRows = Array.isArray(jseaData?.items)
+            ? jseaData.items
+            : Array.isArray(jseaData?.steps)
+                ? jseaData.steps
+                : Array.isArray(jseaData)
+                    ? jseaData
+                    : null;
+
+        return (
+            <div className="space-y-6">
+                {/* 1. Informasi Awal Form PIK */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
+                            <ClipboardCheck size={16} className="text-indigo-600" />
+                            <span>Informasi Form PIK</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                            {safePayload.is_hot_work !== undefined && (
+                                <Badge variant={safePayload.is_hot_work ? 'warning' : 'secondary'}>
+                                    Hot Work: {safePayload.is_hot_work ? 'Ya' : 'Tidak'}
+                                </Badge>
+                            )}
+                            {safePayload.is_alarm_deactivation !== undefined && (
+                                <Badge variant={safePayload.is_alarm_deactivation ? 'error' : 'secondary'}>
+                                    Penonaktifan Alarm: {safePayload.is_alarm_deactivation ? 'Ya' : 'Tidak'}
+                                </Badge>
+                            )}
+                        </div>
+                    </div>
+                    {renderDynamicEntries(safePayload, reservedKeys) || (
+                        <p className="text-xs text-slate-400">Tidak ada detail tambahan pada Form PIK.</p>
+                    )}
+                </div>
+
+                {/* 2. Form JSEA / JSA */}
+                {jseaData && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+                        <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
+                            <div className="flex items-center gap-2 text-sm font-bold text-indigo-950">
+                                <ShieldAlert size={16} className="text-indigo-600" />
+                                <span>Form JSEA / JSA (Job Safety & Environmental Analysis)</span>
+                            </div>
+                            <Badge variant="info">JSEA</Badge>
+                        </div>
+
+                        {!Array.isArray(jseaData) && renderDynamicEntries(jseaData, new Set(['items', 'steps']))}
+
+                        {jseaRows && jseaRows.length > 0 && (
+                            <div className="rounded-lg border border-indigo-100 bg-white overflow-x-auto">
+                                <table className="w-full text-xs">
+                                    <thead className="bg-indigo-50/70 border-b border-indigo-100 text-indigo-900">
+                                        <tr>
+                                            {Object.keys(jseaRows[0]).map((col) => (
+                                                <th key={col} className="px-3 py-2 text-left font-semibold uppercase">
+                                                    {formatFieldLabel(col)}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {jseaRows.map((row: any, idx: number) => (
+                                            <tr key={idx} className="hover:bg-slate-50/60">
+                                                {Object.keys(jseaRows[0]).map((col) => (
+                                                    <td key={col} className="px-3 py-2 text-slate-700">
+                                                        {row[col] != null ? String(row[col]) : '-'}
+                                                    </td>
+                                                ))}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* 3. Form HWP (Hot Work Permit) */}
+                {hwpData && (
+                    <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4 space-y-3">
+                        <div className="flex items-center justify-between border-b border-orange-100 pb-2">
+                            <div className="flex items-center gap-2 text-sm font-bold text-orange-950">
+                                <Flame size={16} className="text-orange-600" />
+                                <span>Form HWP (Hot Work Permit)</span>
+                            </div>
+                            <Badge variant="warning">Hot Work</Badge>
+                        </div>
+                        {renderDynamicEntries(hwpData)}
+                    </div>
+                )}
+
+                {/* 4. Form PIPA */}
+                {pipaData && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 space-y-3">
+                        <div className="flex items-center justify-between border-b border-rose-100 pb-2">
+                            <div className="flex items-center gap-2 text-sm font-bold text-rose-950">
+                                <BellOff size={16} className="text-rose-600" />
+                                <span>Form PIPA (Penonaktifan Alarm / Proteksi)</span>
+                            </div>
+                            <Badge variant="error">PIPA</Badge>
+                        </div>
+                        {renderDynamicEntries(pipaData)}
+                    </div>
+                )}
+            </div>
+        );
+    };
+
     const renderGeneric = () => (
         <pre className="p-4 bg-slate-900 text-slate-50 rounded-xl overflow-auto text-sm font-mono max-h-[400px]">
             {JSON.stringify(payload, null, 2)}
@@ -272,6 +431,9 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
     );
 
     const getModuleConfig = () => {
+        if (isPikModule) {
+            return { title: 'Form PIK Details (JSEA & PIPA)', icon: ShieldAlert, color: 'text-indigo-600', bg: 'bg-indigo-50' };
+        }
         switch (moduleCode) {
             case 'EORDER': return { title: 'Purchase Order Details', icon: ShoppingCart, color: 'text-blue-600', bg: 'bg-blue-50' };
             case 'FINANCE': return { title: 'Expense Claim Details', icon: Wallet, color: 'text-emerald-600', bg: 'bg-emerald-50' };
@@ -291,15 +453,16 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
                 </div>
                 <div>
                     <CardTitle className="text-lg">{config.title}</CardTitle>
-                    <p className="text-sm text-slate-500 font-medium mt-0.5">Reference: {payload.reference_id || payload.transaction_id || 'N/A'}</p>
+                    <p className="text-sm text-slate-500 font-medium mt-0.5">Reference: {payload.reference_id || payload.transaction_id || payload.filename || 'N/A'}</p>
                 </div>
             </CardHeader>
             <CardContent className="pt-6 w-full overflow-x-auto">
-                {moduleCode === 'EORDER' ? renderEOrder() :
-                    moduleCode === 'FINANCE' ? renderFinance() :
-                        moduleCode === 'HR' ? renderHR() :
-                            moduleCode === 'PR_NON_TRADE' ? renderPRNonTrade() :
-                                renderGeneric()}
+                {isPikModule ? renderPik() :
+                    moduleCode === 'EORDER' ? renderEOrder() :
+                        moduleCode === 'FINANCE' ? renderFinance() :
+                            moduleCode === 'HR' ? renderHR() :
+                                moduleCode === 'PR_NON_TRADE' ? renderPRNonTrade() :
+                                    renderGeneric()}
             </CardContent>
         </Card>
     );

@@ -1424,7 +1424,7 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            logger.exception("Error importing CC email CSV")
+            logging.getLogger(__name__).exception("Error importing CC email CSV")
             return Response(
                 {'detail': f'Terjadi kesalahan saat memproses file CSV: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
@@ -1549,7 +1549,7 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
                     else:
                         fetch_error_details.append(f"Drive API HTTP {resp.status_code}")
             except Exception as sa_exc:
-                logger.warning(f"Service account Google Sheet fetch warning: {sa_exc}")
+                logging.getLogger(__name__).warning(f"Service account Google Sheet fetch warning: {sa_exc}")
                 fetch_error_details.append(str(sa_exc))
 
         # 2. Fallback: Try Public / Anyone-with-link CSV export
@@ -1567,7 +1567,7 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
                     if _is_valid_csv_response(resp):
                         rows = _parse_csv_bytes(resp.content)
             except Exception as pub_exc:
-                logger.warning(f"Public Google Sheet fetch warning: {pub_exc}")
+                logging.getLogger(__name__).warning(f"Public Google Sheet fetch warning: {pub_exc}")
                 fetch_error_details.append(str(pub_exc))
 
         if rows is None:
@@ -1763,7 +1763,7 @@ class CCEmailConfigViewSet(viewsets.ModelViewSet):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            logger.exception("Error syncing CC email from Google Sheet")
+            logging.getLogger(__name__).exception("Error syncing CC email from Google Sheet")
             return Response(
                 {'detail': f'Terjadi kesalahan saat sinkronisasi Google Sheet: {str(e)}'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
