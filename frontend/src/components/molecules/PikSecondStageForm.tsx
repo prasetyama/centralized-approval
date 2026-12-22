@@ -17,7 +17,7 @@ export const PikSecondStageForm = ({
     onSubmit,
 }: PikSecondStageFormProps) => {
     const { addToast } = useToast();
-    const initJsa = initialPayload?.jsa || {};
+    const initJsa = initialPayload?.jsa || initialPayload?.jsea || {};
     const initHwp = initialPayload?.hwp || {};
     const initPipa = initialPayload?.pipa || {};
 

@@ -21,7 +21,7 @@ import { ConfirmationModal } from '@/components/molecules/ConfirmationModal';
 import { WatcherAvatarGroup } from '@/components/molecules/WatcherAvatarGroup';
 import { ActivityTimeline } from '@/components/organisms/ActivityTimeline';
 import { AttachmentList, AttachmentItem } from '@/components/molecules/AttachmentList';
-import { PikSecondStageForm, PikSecondStageSummary } from '@/components/molecules/PikSecondStageForm';
+import { PikSecondStageForm } from '@/components/molecules/PikSecondStageForm';
 
 const extractAttachmentsFromDetail = (detail: any): AttachmentItem[] => {
     if (!detail) return [];
@@ -570,17 +570,22 @@ export const ApprovalDetailPage = () => {
                     activeStep?.approver_type === 'REQUESTOR' &&
                     (Number(detail?.workflow) === 15 || String(detail?.module_code || '').toLowerCase().includes('pik'))
                 );
+                const isPikRevision = isPikSecondStage && Boolean(
+                    detail?.payload?.jsa || detail?.payload?.jsea || lastRevisedLog
+                );
 
                 return (
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         <div className="lg:col-span-2 space-y-8">
 
-                            <PayloadRenderer
-                                moduleCode={detail.module_code}
-                                payload={detail.payload}
-                            />
+                            {!isPikRevision && (
+                                <PayloadRenderer
+                                    moduleCode={detail.module_code}
+                                    payload={detail.payload}
+                                />
+                            )}
 
-                            {isPikSecondStage ? (
+                            {isPikSecondStage && (
                                 <PikSecondStageForm
                                     initialPayload={detail?.payload}
                                     isLoading={actionMutation.isPending}
@@ -588,8 +593,6 @@ export const ApprovalDetailPage = () => {
                                         await actionMutation.mutateAsync({ action: 'approve', comments, step_data });
                                     }}
                                 />
-                            ) : (
-                                <PikSecondStageSummary payload={detail?.payload} />
                             )}
 
                     {(allAttachments.length > 0 || !!selectedQuotation) && (
