@@ -2289,14 +2289,15 @@ class FormDirectoryView(APIView):
         user = request.user
         token_payload = request.auth if isinstance(request.auth, dict) else {}
         module_access = token_payload.get('module_access') or {}
-        allowed_keys = {str(k).upper() for k in module_access.keys()}
+        module_roles = token_payload.get('module_roles') or {}
+        allowed_keys = {str(k).upper() for k in module_access.keys()} | {str(k).upper() for k in module_roles.keys()}
         is_admin = bool(user.is_superuser or user.is_staff)
 
         directory_items = []
 
         # 1. PR Non-Trade (uses dedicated aw_pr_non_trade table)
         pr_module = Module.objects.filter(code__iexact='PR_NON_TRADE', is_active=True).first()
-        if pr_module or not allowed_keys or 'PR_NON_TRADE' in allowed_keys or 'PR' in allowed_keys or is_admin:
+        if is_admin or 'PR_NON_TRADE' in allowed_keys or 'PR' in allowed_keys:
             pr_drafts = PRNonTrade.objects.filter(requestor=user, status='DRAFT').count()
             pr_submitted = PRNonTrade.objects.filter(requestor=user).exclude(status='DRAFT').count()
             directory_items.append({
@@ -2316,7 +2317,7 @@ class FormDirectoryView(APIView):
         # 2. Form PIK (uses generic aw_form_submission table + custom page)
         pik_module = Module.objects.filter(Q(code__iexact='PIK') | Q(code__iexact='FORM_PIK'), is_active=True).first()
         pik_code = pik_module.code if pik_module else 'PIK'
-        if not allowed_keys or pik_code.upper() in allowed_keys or 'PIK' in allowed_keys or 'FORM_PIK' in allowed_keys or 'APPROVAL' in allowed_keys or is_admin:
+        if is_admin or pik_code.upper() in allowed_keys or 'PIK' in allowed_keys or 'FORM_PIK' in allowed_keys:
             pik_drafts = FormSubmission.objects.filter(requester=user, module__code__iexact=pik_code, status='DRAFT').count() if pik_module else 0
             pik_submitted = FormSubmission.objects.filter(requester=user, module__code__iexact=pik_code).exclude(status='DRAFT').count() if pik_module else 0
             directory_items.append({
@@ -2337,7 +2338,7 @@ class FormDirectoryView(APIView):
         for mod in Module.objects.filter(is_active=True).exclude(code__in=['PR_NON_TRADE', 'PIK', 'FORM_PIK']):
             if not mod.form_schema:
                 continue
-            if allowed_keys and mod.code.upper() not in allowed_keys and not is_admin:
+            if not is_admin and mod.code.upper() not in allowed_keys:
                 continue
             mod_drafts = FormSubmission.objects.filter(requester=user, module=mod, status='DRAFT').count()
             mod_submitted = FormSubmission.objects.filter(requester=user, module=mod).exclude(status='DRAFT').count()
