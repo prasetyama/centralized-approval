@@ -199,7 +199,7 @@ def _sync_sso_tables(email: str, name: str, department: str, role: str, username
             )
             if not cursor.fetchone():
                 cursor.execute(
-                    "INSERT INTO `module_matrix` (email, module, operator) VALUES (%s, 'APPROVAL', '=')",
+                    "INSERT INTO `module_matrix` (email, module, operator) VALUES (%s, 'APPROVAL', 'EQ')",
                     [email[:255]],
                 )
 
