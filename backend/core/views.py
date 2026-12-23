@@ -2251,6 +2251,271 @@ class UploadQuotationDriveView(APIView):
         return Response({'success': deleted}, status=status.HTTP_200_OK)
 
 
+PIK_INITIAL_FORM_SCHEMA = {
+    "version": 1,
+    "module_code": "PIK",
+    "title": "Form PIK (Pemberitahuan Izin Kerja)",
+    "sections": [
+        {
+            "id": "general_info",
+            "title": "Informasi Pekerjaan & Kontraktor",
+            "fields": [
+                {"name": "department", "label": "Target Department", "type": "select", "required": True, "apiSource": "/admin/departments"},
+                {"name": "contractor_name", "label": "Nama Kontraktor / Vendor", "type": "text", "required": True},
+                {"name": "project_name", "label": "Nama Pekerjaan / Proyek", "type": "text", "required": True},
+                {"name": "work_location", "label": "Lokasi Kerja", "type": "text", "required": True},
+                {"name": "start_date", "label": "Tanggal Mulai", "type": "date", "required": True},
+                {"name": "end_date", "label": "Tanggal Selesai", "type": "date", "required": True},
+                {"name": "pic_name", "label": "PIC Lapangan / Project Leader", "type": "text", "required": True},
+                {"name": "pic_phone", "label": "No. HP PIC", "type": "text", "required": False},
+                {"name": "work_description", "label": "Uraian Pekerjaan", "type": "textarea", "required": True},
+            ],
+        }
+    ],
+}
+
+
+class FormDirectoryView(APIView):
+    """
+    GET /api/v1/form-directory/
+    Returns available form modules for the portal homepage based on user access,
+    along with draft/submitted counts and initial schema (e.g. for PIK).
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from core.models import FormSubmission, PRNonTrade
+
+        user = request.user
+        token_payload = request.auth if isinstance(request.auth, dict) else {}
+        module_access = token_payload.get('module_access') or {}
+        allowed_keys = {str(k).upper() for k in module_access.keys()}
+        is_admin = bool(user.is_superuser or user.is_staff)
+
+        directory_items = []
+
+        # 1. PR Non-Trade (uses dedicated aw_pr_non_trade table)
+        pr_module = Module.objects.filter(code__iexact='PR_NON_TRADE', is_active=True).first()
+        if pr_module or not allowed_keys or 'PR_NON_TRADE' in allowed_keys or 'PR' in allowed_keys or is_admin:
+            pr_drafts = PRNonTrade.objects.filter(requestor=user, status='DRAFT').count()
+            pr_submitted = PRNonTrade.objects.filter(requestor=user).exclude(status='DRAFT').count()
+            directory_items.append({
+                'code': 'PR_NON_TRADE',
+                'name': pr_module.name if pr_module else 'PR Non-Trade',
+                'description': (pr_module.description if pr_module and pr_module.description else 'Pengajuan Purchase Requisition Non-Trade (Asset & Non-Asset).'),
+                'icon': pr_module.icon if pr_module else 'shopping-cart',
+                'color': pr_module.color if pr_module else '#2563EB',
+                'route': '/pr-non-trade',
+                'create_route': '/pr-non-trade/create',
+                'storage_type': 'dedicated',
+                'draft_count': pr_drafts,
+                'submitted_count': pr_submitted,
+                'form_schema': pr_module.form_schema if pr_module else None,
+            })
+
+        # 2. Form PIK (uses generic aw_form_submission table + custom page)
+        pik_module = Module.objects.filter(Q(code__iexact='PIK') | Q(code__iexact='FORM_PIK'), is_active=True).first()
+        pik_code = pik_module.code if pik_module else 'PIK'
+        if not allowed_keys or pik_code.upper() in allowed_keys or 'PIK' in allowed_keys or 'FORM_PIK' in allowed_keys or 'APPROVAL' in allowed_keys or is_admin:
+            pik_drafts = FormSubmission.objects.filter(requester=user, module__code__iexact=pik_code, status='DRAFT').count() if pik_module else 0
+            pik_submitted = FormSubmission.objects.filter(requester=user, module__code__iexact=pik_code).exclude(status='DRAFT').count() if pik_module else 0
+            directory_items.append({
+                'code': pik_code,
+                'name': pik_module.name if pik_module else 'Form PIK',
+                'description': (pik_module.description if pik_module and pik_module.description else 'Pengajuan Pemberitahuan Izin Kerja (PIK) beserta JSEA, HWP, dan PIPA.'),
+                'icon': pik_module.icon if pik_module else 'shield-alert',
+                'color': pik_module.color if pik_module else '#4F46E5',
+                'route': '/pik',
+                'create_route': '/pik/create',
+                'storage_type': 'generic',
+                'draft_count': pik_drafts,
+                'submitted_count': pik_submitted,
+                'form_schema': (pik_module.form_schema if pik_module and pik_module.form_schema else PIK_INITIAL_FORM_SCHEMA),
+            })
+
+        # 3. Any other active Module with form_schema configured
+        for mod in Module.objects.filter(is_active=True).exclude(code__in=['PR_NON_TRADE', 'PIK', 'FORM_PIK']):
+            if not mod.form_schema:
+                continue
+            if allowed_keys and mod.code.upper() not in allowed_keys and not is_admin:
+                continue
+            mod_drafts = FormSubmission.objects.filter(requester=user, module=mod, status='DRAFT').count()
+            mod_submitted = FormSubmission.objects.filter(requester=user, module=mod).exclude(status='DRAFT').count()
+            directory_items.append({
+                'code': mod.code,
+                'name': mod.name,
+                'description': mod.description or f'Form pengajuan {mod.name}.',
+                'icon': mod.icon or 'file-text',
+                'color': mod.color or '#0F766E',
+                'route': f'/forms/{mod.code.lower()}',
+                'create_route': f'/forms/{mod.code.lower()}/create',
+                'storage_type': 'generic',
+                'draft_count': mod_drafts,
+                'submitted_count': mod_submitted,
+                'form_schema': mod.form_schema,
+            })
+
+        return Response({'success': True, 'data': directory_items}, status=status.HTTP_200_OK)
+
+
+class FormSubmissionViewSet(viewsets.ModelViewSet):
+    """
+    Generic CRUD & workflow submission API for aw_form_submission (e.g. Form PIK).
+    """
+    permission_classes = [IsAuthenticated]
+    pagination_class = StandardResultsSetPagination
+    filterset_fields = ['status']
+    search_fields = ['transaction_id', 'title', 'department']
+
+    def get_serializer_class(self):
+        from core.serializers import FormSubmissionSerializer
+        return FormSubmissionSerializer
+
+    def get_queryset(self):
+        from core.models import FormSubmission
+
+        qs = FormSubmission.objects.select_related('module', 'workflow', 'approval_request', 'requester').all()
+        module_code = self.request.query_params.get('module_code')
+        if module_code:
+            qs = qs.filter(module__code__iexact=module_code.strip())
+
+        user = self.request.user
+        if not (user.is_superuser or user.is_staff):
+            qs = qs.filter(requester=user)
+        return qs
+
+    def _resolve_module_and_workflow(self, request_data, instance=None):
+        module_code = request_data.get('module_code') or (instance.module.code if instance else None) or 'PIK'
+        module = Module.objects.filter(code__iexact=module_code, is_active=True).first()
+        if not module:
+            raise ValidationError(f"Module '{module_code}' not found or inactive.")
+
+        workflow = instance.workflow if instance else None
+        workflow_id = request_data.get('workflow') or request_data.get('workflow_id')
+        if workflow_id:
+            workflow = WorkflowDefinition.objects.filter(id=workflow_id, module=module, is_active=True).first()
+        elif not workflow:
+            if module.code.upper() == 'PIK':
+                workflow = WorkflowDefinition.objects.filter(id=15, is_active=True).first()
+            if not workflow:
+                workflow = WorkflowDefinition.objects.filter(module=module, is_active=True).order_by('id').first()
+        return module, workflow
+
+    def _submit_to_workflow(self, submission, request):
+        if not submission.workflow:
+            raise ValidationError("Workflow is not configured for this form module.")
+        if submission.approval_request_id:
+            raise ValidationError("Form submission has already been submitted to workflow.")
+
+        payload = dict(submission.payload or {})
+        payload['transaction_id'] = submission.transaction_id
+        payload['reference_id'] = submission.transaction_id
+        if submission.department and not payload.get('department'):
+            payload['department'] = submission.department
+
+        approval_req = WorkflowEngine.submit_request(
+            module_code=submission.module.code,
+            workflow_id=submission.workflow.id,
+            requester=submission.requester,
+            title=submission.title,
+            payload=payload,
+            reference_id=submission.transaction_id,
+            department=submission.department or payload.get('department'),
+            ip_address=_get_client_ip(request),
+        )
+        submission.approval_request = approval_req
+        submission.status = approval_req.status
+        submission.save(update_fields=['approval_request', 'status', 'updated_at'])
+        return submission
+
+    def create(self, request, *args, **kwargs):
+        from core.models import FormSubmission
+        from core.serializers import FormSubmissionSerializer
+
+        module, workflow = self._resolve_module_and_workflow(request.data)
+        payload = request.data.get('payload') or {}
+        if not isinstance(payload, dict):
+            raise ValidationError("payload must be a JSON object.")
+
+        department = (request.data.get('department') or payload.get('department') or '').strip()
+        title = (request.data.get('title') or payload.get('project_name') or f"{module.name} Request").strip()
+        should_submit = str(request.data.get('submit', '')).lower() in ('true', '1', 'yes') or str(request.data.get('status', '')).upper() == 'SUBMITTED'
+
+        transaction_id = FormSubmission.generate_transaction_id(module.code)
+        submission = FormSubmission.objects.create(
+            module=module,
+            workflow=workflow,
+            transaction_id=transaction_id,
+            requester=request.user,
+            title=title,
+            department=department,
+            status=FormSubmission.Status.DRAFT,
+            payload=payload,
+        )
+
+        if should_submit:
+            submission = self._submit_to_workflow(submission, request)
+
+        return Response(
+            {
+                'success': True,
+                'data': FormSubmissionSerializer(submission).data,
+                'message': 'Form submitted successfully.' if should_submit else 'Draft saved successfully.',
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    def update(self, request, *args, **kwargs):
+        from core.serializers import FormSubmissionSerializer
+
+        instance = self.get_object()
+        if instance.status != 'DRAFT' and instance.approval_request_id:
+            raise ValidationError("Only DRAFT submissions can be edited here.")
+
+        module, workflow = self._resolve_module_and_workflow(request.data, instance=instance)
+        payload = request.data.get('payload')
+        if payload is not None:
+            if not isinstance(payload, dict):
+                raise ValidationError("payload must be a JSON object.")
+            instance.payload = payload
+
+        if 'department' in request.data or (isinstance(instance.payload, dict) and 'department' in instance.payload):
+            instance.department = (request.data.get('department') or instance.payload.get('department') or '').strip()
+        if 'title' in request.data:
+            instance.title = (request.data.get('title') or instance.title).strip()
+        instance.module = module
+        instance.workflow = workflow
+        instance.save()
+
+        should_submit = str(request.data.get('submit', '')).lower() in ('true', '1', 'yes') or str(request.data.get('status', '')).upper() == 'SUBMITTED'
+        if should_submit:
+            instance = self._submit_to_workflow(instance, request)
+
+        return Response(
+            {
+                'success': True,
+                'data': FormSubmissionSerializer(instance).data,
+                'message': 'Form submitted successfully.' if should_submit else 'Draft updated successfully.',
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'])
+    def submit(self, request, pk=None):
+        from core.serializers import FormSubmissionSerializer
+
+        instance = self.get_object()
+        instance = self._submit_to_workflow(instance, request)
+        return Response(
+            {
+                'success': True,
+                'data': FormSubmissionSerializer(instance).data,
+                'message': 'Form submitted to approval workflow.',
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 
 
 

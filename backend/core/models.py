@@ -379,6 +379,7 @@ class Module(models.Model):
     icon = models.CharField(max_length=50, blank=True, default='package', help_text="Lucide icon name")
     color = models.CharField(max_length=20, blank=True, default='#3B82F6', help_text="Display color hex")
     callback_url = models.URLField(max_length=500, blank=True, null=True, help_text="URL to notify when approval status changes")
+    form_schema = models.JSONField(null=True, blank=True, help_text="Optional JSON schema for portal/dynamic forms")
     
     # Notification & Sync Strategies
     NOTIFICATION_STRATEGY_CHOICES = [
@@ -1367,6 +1368,84 @@ class PRNonTradeItem(models.Model):
 
     def __str__(self):
         return f"[{self.goods_code}] {self.description} x {self.quantity} {self.unit}"
+
+
+class FormSubmission(models.Model):
+    """
+    Generic submission table for dynamic/portal forms (e.g., Form PIK and future forms).
+    Retains Draft and Submitted records and links to ApprovalRequest once submitted.
+    """
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        SUBMITTED = 'SUBMITTED', 'Submitted'
+        IN_PROGRESS = 'IN_PROGRESS', 'In Progress'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+        REVISED = 'REVISED', 'Revised'
+
+    module = models.ForeignKey(
+        Module,
+        on_delete=models.CASCADE,
+        related_name='form_submissions',
+        help_text="Source form module (e.g. PIK)"
+    )
+    workflow = models.ForeignKey(
+        WorkflowDefinition,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='form_submissions',
+        help_text="Workflow used when submitting this form"
+    )
+    approval_request = models.OneToOneField(
+        ApprovalRequest,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='form_submission',
+        help_text="Linked ApprovalRequest after submission"
+    )
+    transaction_id = models.CharField(max_length=100, unique=True, db_index=True)
+    requester = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='form_submissions'
+    )
+    title = models.CharField(max_length=300)
+    department = models.CharField(max_length=150, blank=True, default='')
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+        db_index=True
+    )
+    payload = models.JSONField(default=dict)
+    is_test = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'aw_form_submission'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"[{self.module.code}] {self.transaction_id} ({self.status})"
+
+    @classmethod
+    def generate_transaction_id(cls, module_code='FORM', date_obj=None):
+        if not date_obj:
+            date_obj = timezone.localdate()
+        year = date_obj.year
+        prefix = (module_code or 'FORM').upper().replace(' ', '_')
+        count = cls.objects.filter(
+            module__code__iexact=prefix,
+            created_at__year=year
+        ).count() + 1
+        candidate = f"{prefix}/{year}/{count:06d}"
+        while cls.objects.filter(transaction_id=candidate).exists():
+            count += 1
+            candidate = f"{prefix}/{year}/{count:06d}"
+        return candidate
 
 
 

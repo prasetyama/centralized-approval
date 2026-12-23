@@ -204,7 +204,7 @@ class WorkflowEngine:
         if module.notification_strategy == 'WEBHOOK' and module.callback_url:
             WorkflowEngine._notify_webhook(approval_request, dlvdate=dlvdate, acted_step=acted_step, approver=approver)
         elif module.notification_strategy == 'DATABASE' and module.db_type:
-            WorkflowEngine._notify_database(approval_request, dlvdate=dlvdate, acted_step=acted_step)
+            WorkflowEngine._notify_database(approval_request)
 
     @staticmethod
     def _notify_webhook(approval_request, dlvdate=None, acted_step=None, approver=None):

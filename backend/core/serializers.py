@@ -1065,3 +1065,45 @@ class PRNonTradeSerializer(SitAwareSerializerMixin, serializers.ModelSerializer)
         return instance
 
 
+class FormSubmissionSerializer(serializers.ModelSerializer):
+    module_code = serializers.CharField(source='module.code', read_only=True)
+    module_name = serializers.CharField(source='module.name', read_only=True)
+    requester_name = serializers.SerializerMethodField()
+    requester_email = serializers.CharField(source='requester.email', read_only=True)
+    approval_status = serializers.SerializerMethodField()
+    current_step = serializers.SerializerMethodField()
+    display_status = serializers.SerializerMethodField()
+
+    class Meta:
+        from core.models import FormSubmission
+        model = FormSubmission
+        fields = [
+            'id', 'module', 'module_code', 'module_name',
+            'workflow', 'approval_request', 'approval_status', 'current_step',
+            'transaction_id', 'requester', 'requester_name', 'requester_email',
+            'title', 'department', 'status', 'display_status',
+            'payload', 'is_test', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'requester', 'approval_request', 'transaction_id', 'created_at', 'updated_at']
+
+    def get_requester_name(self, obj):
+        return obj.requester.get_full_name() or obj.requester.username
+
+    def get_approval_status(self, obj):
+        if obj.approval_request:
+            return obj.approval_request.status
+        return None
+
+    def get_current_step(self, obj):
+        if obj.approval_request:
+            return obj.approval_request.current_step
+        return None
+
+    def get_display_status(self, obj):
+        if obj.status == 'DRAFT':
+            return 'DRAFT'
+        if obj.approval_request:
+            return obj.approval_request.status
+        return obj.status
+
+

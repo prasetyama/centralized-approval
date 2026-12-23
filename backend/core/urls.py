@@ -19,7 +19,7 @@ from core.views import (
     ModuleVariableViewSet, CCEmailConfigViewSet, system_logs,
     PRNonTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
     MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
-    UploadQuotationDriveView
+    UploadQuotationDriveView, FormDirectoryView, FormSubmissionViewSet
 )
 
 router = DefaultRouter()
@@ -39,6 +39,7 @@ router.register(r'admin/master-workflow-conditions', MasterWorkflowCriteriaViewS
 router.register(r'admin/module-variables', ModuleVariableViewSet, basename='module-variable')
 router.register(r'admin/cc-email-configs', CCEmailConfigViewSet, basename='cc-email-config')
 router.register(r'pr-non-trade', PRNonTradeViewSet, basename='pr-non-trade')
+router.register(r'form-submissions', FormSubmissionViewSet, basename='form-submission')
 router.register(r'master/assets', MasterAssetViewSet, basename='master-asset')
 router.register(r'master/wbs', MasterWBSViewSet, basename='master-wbs')
 router.register(r'master/equipments', MasterEquipmentViewSet, basename='master-equipment')
@@ -48,6 +49,7 @@ router.register(r'master/car-numbers', MasterCarNumberViewSet, basename='master-
 urlpatterns = [
     # Module Variables (Direct access as per spec)
     path('modules/<int:pk>/variables', ModuleViewSet.as_view({'get': 'variables'}), name='module-variables-direct'),
+    path('form-directory/', FormDirectoryView.as_view(), name='form-directory'),
 
     # Workflow actions
     path('workflow/submit', WorkflowSubmitView.as_view(), name='workflow-submit'),
