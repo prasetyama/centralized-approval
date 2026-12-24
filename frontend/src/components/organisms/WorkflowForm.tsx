@@ -433,7 +433,8 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
 
     const moduleOptions = ((modules as any)?.results || []).map((m: any) => ({ value: m.id, label: m.name }));
     const roleOptions = ((roles as any)?.results || []).map((r: any) => ({ value: r.id, label: r.name }));
-    const departmentOptions = ((departments as any)?.results || []).map((d: any) => ({ value: d.id, label: d.name }));
+    const departmentList = Array.isArray(departments) ? departments : ((departments as any)?.results || []);
+    const departmentOptions = departmentList.map((d: any) => ({ value: d.id, label: d.name }));
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6 animate-in zoom-in-95 duration-300">

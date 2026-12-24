@@ -705,6 +705,35 @@ class HistoryView(generics.ListAPIView):
                 id__in=waiting_request_ids
             ).select_related('module', 'requester')
 
+            # For Purchasing members (in aw_organization_structure) on workflow 10,
+            # after quotation is submitted, only show requests where this user submitted the quotation.
+            if not user.is_superuser:
+                is_purchasing_member = OrganizationStructure.objects.filter(
+                    user=user
+                ).filter(
+                    Q(department__code__icontains='PURCHASING') |
+                    Q(department__name__icontains='Purchasing')
+                ).exists()
+                if is_purchasing_member:
+                    wf10_steps = ApprovalStep.objects.filter(
+                        request__workflow_id=10,
+                        status=ApprovalStep.StepStatus.APPROVED,
+                    ).values_list('request_id', 'assigned_to_id', 'required_inputs')
+                    wf10_submitted_quot_ids = set()
+                    wf10_my_quot_ids = set()
+                    for req_id, assigned_id, req_inputs in wf10_steps:
+                        keys = {
+                            (i.get('key') if isinstance(i, dict) else i)
+                            for i in (req_inputs or [])
+                        }
+                        if 'quotation' in keys:
+                            wf10_submitted_quot_ids.add(req_id)
+                            if assigned_id == user.id:
+                                wf10_my_quot_ids.add(req_id)
+                    excluded_wf10_ids = wf10_submitted_quot_ids - wf10_my_quot_ids
+                    if excluded_wf10_ids:
+                        queryset = queryset.exclude(id__in=excluded_wf10_ids)
+
             return _apply_approval_request_filters_and_sort(queryset, self.request.query_params)
 
         except Exception as e:
@@ -1020,7 +1049,7 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all().select_related('company', 'approver_1', 'approver_2', 'approver_3', 'dept_head').prefetch_related('org_structures__user')
     serializer_class = DepartmentSerializer
     permission_classes = [IsAuthenticated]
-    pagination_class = StandardResultsSetPagination
+    pagination_class = None
     filterset_fields = ['company']
     search_fields = [
         'name', 'code', 'company__name',

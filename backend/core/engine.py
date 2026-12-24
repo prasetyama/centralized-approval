@@ -177,7 +177,7 @@ class WorkflowEngine:
         if module.notification_strategy == 'WEBHOOK' and module.callback_url:
             WorkflowEngine._notify_webhook(approval_request, dlvdate=dlvdate, acted_step=acted_step, approver=approver)
         elif module.notification_strategy == 'DATABASE' and module.db_type:
-            WorkflowEngine._notify_database(approval_request, dlvdate=dlvdate, acted_step=acted_step)
+            WorkflowEngine._notify_database(approval_request)
 
     @staticmethod
     def _notify_webhook(approval_request, dlvdate=None, acted_step=None, approver=None):
@@ -1105,6 +1105,28 @@ class WorkflowEngine:
                 ip_address=ip_address,
                 payload_snapshot=approval_request.payload,
             )
+
+        # Pin subsequent Purchasing TARGET_DEPT_ROLE steps on workflow 10 to the quotation uploader
+        if approval_request.workflow_id == 10:
+            current_req_keys = {
+                (i.get('key') if isinstance(i, dict) else i)
+                for i in (current_step.required_inputs or [])
+            }
+            if 'quotation' in current_req_keys or bool(step_data.get('quotation')):
+                later_purch_steps = ApprovalStep.objects.filter(
+                    request=approval_request,
+                    step_order__gt=current_step.step_order,
+                    approver_type=WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE,
+                )
+                if current_step.target_department_id:
+                    later_purch_steps = later_purch_steps.filter(
+                        target_department_id=current_step.target_department_id
+                    )
+                later_purch_steps.update(
+                    approver_type=WorkflowStepDefinition.ApproverType.USER,
+                    assigned_to=approver,
+                    user_required=approver,
+                )
 
         # Handle next_step_mode routing (e.g. Purchasing Approval skips Quotation Approval 1 & 2)
         if next_step_mode == 'PURCHASING_APPROVAL' and approval_request.workflow_id != 11:
