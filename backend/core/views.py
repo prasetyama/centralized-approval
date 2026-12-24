@@ -1182,12 +1182,7 @@ class UserViewSet(viewsets.ModelViewSet):
             return UserListSerializer
         return UserDetailSerializer
 
-    @action(detail=False, methods=['post'], url_path='import-matrix')
-    def import_matrix(self, request):
-        """
-        Admin-only endpoint to import a CSV/XLSX user matrix into both SSO tables
-        and Approval Hub (aw_user, aw_department, aw_organization_structure).
-        """
+    def _is_admin_user(self, request):
         user = request.user
         token_payload = request.auth if isinstance(request.auth, dict) else {}
         module_roles = token_payload.get('module_roles') or {}
@@ -1195,14 +1190,21 @@ class UserViewSet(viewsets.ModelViewSet):
             module_roles.get('approval') or module_roles.get('APPROVAL') or ''
         ).lower()
         sso_global_role = str(token_payload.get('role') or '').lower()
-        has_admin_role = (
+        return (
             user.is_superuser
             or user.is_staff
             or sso_mod_role == 'admin'
             or sso_global_role in ('admin', 'superadmin')
             or user.user_roles.filter(role__code__in=['ADMIN', 'SUPERADMIN']).exists()
         )
-        if not has_admin_role:
+
+    @action(detail=False, methods=['post'], url_path='import-matrix')
+    def import_matrix(self, request):
+        """
+        Admin-only endpoint to import a CSV/XLSX user matrix into both SSO tables
+        and Approval Hub (aw_user, aw_department, aw_organization_structure).
+        """
+        if not self._is_admin_user(request):
             return Response(
                 {'success': False, 'message': 'Forbidden: Only Admin users can import user matrix.'},
                 status=status.HTTP_403_FORBIDDEN,
@@ -1222,22 +1224,82 @@ class UserViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        from core.services.user_matrix_import import import_user_matrix_file
+        from core.services.user_matrix_import import (
+            MAX_UPLOAD_SIZE_BYTES,
+            parse_and_validate_rows,
+            process_user_matrix_entries,
+        )
+        import threading
+        import uuid
+        from django.core.cache import cache
+        from django.db import close_old_connections
+
+        filename = getattr(uploaded_file, 'name', '') or ''
+        raw_bytes = uploaded_file.read(MAX_UPLOAD_SIZE_BYTES + 1)
         try:
-            stats = import_user_matrix_file(uploaded_file, default_password=default_password)
+            active_entries, email_by_account, fallback_domain, skipped_inactive = parse_and_validate_rows(
+                filename, raw_bytes
+            )
         except ValidationError as exc:
             msg = exc.detail[0] if isinstance(exc.detail, list) and exc.detail else str(exc.detail)
             return Response({'success': False, 'message': str(msg)}, status=status.HTTP_400_BAD_REQUEST)
 
+        job_id = uuid.uuid4().hex
+        cache_key = f"import_matrix_job:{job_id}"
+        cache.set(cache_key, {'status': 'PROCESSING', 'data': None, 'error': None}, timeout=3600)
+
+        def _run_import_job():
+            close_old_connections()
+            try:
+                stats = process_user_matrix_entries(
+                    active_entries=active_entries,
+                    email_by_account=email_by_account,
+                    fallback_domain=fallback_domain,
+                    skipped_inactive=skipped_inactive,
+                    default_password=default_password,
+                )
+                cache.set(cache_key, {'status': 'SUCCESS', 'data': stats, 'error': None}, timeout=3600)
+            except ValidationError as exc:
+                msg = exc.detail[0] if isinstance(exc.detail, list) and exc.detail else str(exc.detail)
+                cache.set(cache_key, {'status': 'FAILED', 'data': None, 'error': str(msg)}, timeout=3600)
+            except Exception as exc:
+                logging.getLogger(__name__).error("Async import_matrix failed: %s", str(exc), exc_info=True)
+                cache.set(cache_key, {'status': 'FAILED', 'data': None, 'error': 'Import failed due to an internal error.'}, timeout=3600)
+            finally:
+                close_old_connections()
+
+        thread = threading.Thread(target=_run_import_job, daemon=True)
+        thread.start()
+
         return Response(
             {
                 'success': True,
-                'message': 'User matrix imported successfully.',
-                'data': stats,
+                'job_id': job_id,
+                'status': 'PROCESSING',
+                'message': 'Import started in background.',
             },
-            status=status.HTTP_200_OK,
+            status=status.HTTP_202_ACCEPTED,
         )
 
+    @action(detail=False, methods=['get'], url_path='import-matrix-status')
+    def import_matrix_status(self, request):
+        from django.core.cache import cache
+
+        if not self._is_admin_user(request):
+            return Response(
+                {'success': False, 'message': 'Forbidden: Only Admin users can check import status.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        job_id = request.query_params.get('job_id', '').strip()
+        if not job_id:
+            return Response({'success': False, 'message': 'job_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        job = cache.get(f"import_matrix_job:{job_id}")
+        if not job:
+            return Response({'success': False, 'message': 'Import job not found or expired.'}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response({'success': True, 'job_id': job_id, **job}, status=status.HTTP_200_OK)
     @action(detail=False, methods=['post'], url_path='cleanup-sit')
     def cleanup_sit(self, request):
         """
