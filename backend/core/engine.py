@@ -748,7 +748,15 @@ class WorkflowEngine:
                     approver_type=step_def.approver_type,
                     assigned_to=assignee,
                     role_required=step_def.role_required,
-                    user_required=assignee if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR else step_def.user_required,
+                    user_required=(
+                        assignee
+                        if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR
+                        else (
+                            None
+                            if step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE
+                            else step_def.user_required
+                        )
+                    ),
                     target_department=step_def.target_department,
                     required_inputs=step_def.required_inputs,
                     allow_adhoc=step_def.allow_adhoc,
@@ -821,7 +829,7 @@ class WorkflowEngine:
             return True
         if current_step.assigned_to is not None:
             return current_step.assigned_to == approver
-        if current_step.user_required is not None:
+        if current_step.user_required is not None and current_step.approver_type != WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
             return current_step.user_required == approver
         if current_step.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR:
             if approval_request.requester == approver:
@@ -1090,17 +1098,14 @@ class WorkflowEngine:
                 payload_snapshot=approval_request.payload,
             )
 
-        # Pin subsequent Purchasing steps (e.g. Step 4 Purchasing Team Review) on workflow 10 to the quotation uploader
+        # Pin subsequent Purchasing department steps (e.g. Purchasing Team Review) on workflow 10 to the quotation uploader
         if approval_request.workflow_id == 10:
             current_req_keys = {
                 (i.get('key') if isinstance(i, dict) else i)
                 for i in (current_step.required_inputs or [])
             }
             if 'quotation' in current_req_keys or bool(step_data.get('quotation')):
-                purch_filter = (
-                    Q(approver_type=WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD) |
-                    Q(name__icontains='Purchasing')
-                )
+                purch_filter = Q(approver_type=WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD)
                 if current_step.target_department_id:
                     purch_filter |= Q(
                         approver_type=WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE,
