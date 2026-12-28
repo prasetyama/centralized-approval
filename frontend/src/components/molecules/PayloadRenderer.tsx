@@ -305,13 +305,19 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
         const hwpData = safePayload.hwp;
         const pipaData = safePayload.pipa;
 
+        const employeeRows = Array.isArray(safePayload.employee_checklist) ? safePayload.employee_checklist : [];
+        const toolsRows = Array.isArray(safePayload.entry_tools_item) ? safePayload.entry_tools_item : [];
+
         const reservedKeys = new Set([
             'jsa',
             'jsea',
             'hwp',
             'pipa',
+            'employee_checklist',
+            'entry_tools_item',
             'is_hot_work',
             'is_alarm_deactivation',
+            'is_roof_area',
             'reference_id',
             'transaction_id',
         ]);
@@ -334,6 +340,11 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
                             <span>Informasi Form PIK</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
+                            {safePayload.is_roof_area !== undefined && (
+                                <Badge variant={safePayload.is_roof_area ? 'warning' : 'secondary'}>
+                                    Area Atas / Roof: {safePayload.is_roof_area ? 'Yes' : 'No'}
+                                </Badge>
+                            )}
                             {safePayload.is_hot_work !== undefined && (
                                 <Badge variant={safePayload.is_hot_work ? 'warning' : 'secondary'}>
                                     Hot Work: {safePayload.is_hot_work ? 'Ya' : 'Tidak'}
@@ -350,6 +361,70 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
                         <p className="text-xs text-slate-400">Tidak ada detail tambahan pada Form PIK.</p>
                     )}
                 </div>
+
+                {/* Employee Checklist */}
+                {employeeRows.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                        <p className="text-sm font-bold text-slate-800">Employee Checklist</p>
+                        <div className="rounded-lg border border-slate-100 overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead className="bg-slate-50 border-b border-slate-100 text-slate-600 uppercase">
+                                    <tr>
+                                        <th className="px-3 py-2 text-left">No</th>
+                                        <th className="px-3 py-2 text-left">Nama Pekerja</th>
+                                        <th className="px-3 py-2 text-left">NRP</th>
+                                        <th className="px-3 py-2 text-left">MCU</th>
+                                        <th className="px-3 py-2 text-left">Training</th>
+                                        <th className="px-3 py-2 text-left">No. Loker</th>
+                                        <th className="px-3 py-2 text-left">Loker Valid</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {employeeRows.map((emp: any, i: number) => (
+                                        <tr key={i}>
+                                            <td className="px-3 py-2">{emp.row_number || i + 1}</td>
+                                            <td className="px-3 py-2 font-medium text-slate-900">{emp.nama_pekerja || '-'}</td>
+                                            <td className="px-3 py-2">{emp.nrp || '-'}</td>
+                                            <td className="px-3 py-2">{emp.hasil_mcu || '-'}</td>
+                                            <td className="px-3 py-2">{emp.hasil_training || '-'}</td>
+                                            <td className="px-3 py-2">{emp.no_loker || '-'}</td>
+                                            <td className="px-3 py-2 whitespace-nowrap">{emp.loker_start_date || '-'} s/d {emp.loker_end_date || '-'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
+
+                {/* Entry Tools Item */}
+                {toolsRows.length > 0 && (
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                        <p className="text-sm font-bold text-slate-800">Entry Tools Item</p>
+                        <div className="rounded-lg border border-slate-100 overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead className="bg-slate-50 border-b border-slate-100 text-slate-600 uppercase">
+                                    <tr>
+                                        <th className="px-3 py-2 text-left">No</th>
+                                        <th className="px-3 py-2 text-left">Nama Peralatan / Mesin / Bahan Kimia</th>
+                                        <th className="px-3 py-2 text-left">Kondisi</th>
+                                        <th className="px-3 py-2 text-right">Jumlah</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {toolsRows.map((t: any, i: number) => (
+                                        <tr key={i}>
+                                            <td className="px-3 py-2">{t.row_number || i + 1}</td>
+                                            <td className="px-3 py-2 font-medium text-slate-900">{t.nama_alat || '-'}</td>
+                                            <td className="px-3 py-2">{t.kondisi || '-'}</td>
+                                            <td className="px-3 py-2 text-right font-semibold">{t.jumlah ?? '-'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
 
                 {/* 2. Form JSEA / JSA */}
                 {jseaData && (

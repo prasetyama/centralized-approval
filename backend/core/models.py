@@ -1448,4 +1448,47 @@ class FormSubmission(models.Model):
         return candidate
 
 
+class PikScope(models.Model):
+    """Master Scope Pekerjaan for Form PIK (Level 1)."""
+    name = models.CharField(max_length=150, unique=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'aw_pik_scope'
+        ordering = ['id']
+
+    def __str__(self):
+        return self.name
+
+
+class PikWorkCategory(models.Model):
+    """Master Kategori Pekerjaan under PikScope (Level 2)."""
+    scope = models.ForeignKey(PikScope, on_delete=models.CASCADE, related_name='categories')
+    name = models.CharField(max_length=200)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'aw_pik_work_category'
+        unique_together = ['scope', 'name']
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.scope.name} - {self.name}"
+
+
+class PikWorkSubCategory(models.Model):
+    """Master Sub Kategori Pekerjaan under PikWorkCategory (Level 3)."""
+    category = models.ForeignKey(PikWorkCategory, on_delete=models.CASCADE, related_name='sub_categories')
+    name = models.CharField(max_length=255)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'aw_pik_work_subcategory'
+        unique_together = ['category', 'name']
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.category.name} - {self.name}"
+
+
 

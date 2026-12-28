@@ -2517,6 +2517,45 @@ class FormSubmissionViewSet(viewsets.ModelViewSet):
         )
 
 
+class PikWorkScopeTreeView(APIView):
+    """
+    GET /api/v1/pik-work-scopes/
+    Returns active Scope -> Kategori Pekerjaan -> Sub Kategori Pekerjaan cascade tree.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from core.models import PikScope
+
+        scopes = PikScope.objects.filter(is_active=True).prefetch_related(
+            'categories__sub_categories'
+        ).order_by('id')
+
+        data = []
+        for s in scopes:
+            cats = []
+            for c in s.categories.all():
+                if not c.is_active:
+                    continue
+                subs = [
+                    {'id': sub.id, 'name': sub.name}
+                    for sub in c.sub_categories.all()
+                    if sub.is_active
+                ]
+                cats.append({
+                    'id': c.id,
+                    'name': c.name,
+                    'sub_categories': subs,
+                })
+            data.append({
+                'id': s.id,
+                'name': s.name,
+                'categories': cats,
+            })
+
+        return Response({'success': True, 'data': data}, status=status.HTTP_200_OK)
+
+
 
 
 
