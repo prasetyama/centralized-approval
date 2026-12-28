@@ -177,7 +177,7 @@ class WorkflowEngine:
         if module.notification_strategy == 'WEBHOOK' and module.callback_url:
             WorkflowEngine._notify_webhook(approval_request, dlvdate=dlvdate, acted_step=acted_step, approver=approver)
         elif module.notification_strategy == 'DATABASE' and module.db_type:
-            WorkflowEngine._notify_database(approval_request, dlvdate=dlvdate, acted_step=acted_step)
+            WorkflowEngine._notify_database(approval_request)
 
     @staticmethod
     def _notify_webhook(approval_request, dlvdate=None, acted_step=None, approver=None):
@@ -725,14 +725,8 @@ class WorkflowEngine:
                     else:
                         assignee = User.objects.filter(Q(org_positions__department__name__icontains='Finance') | Q(user_roles__role__code__icontains='FINANCE'), is_active=True, is_approver=True).distinct().first()
                 elif step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
-                    effective_target_dept = override_target_dept or step_def.target_department
-                    if effective_target_dept and step_def.role_required:
-                        assignee = User.objects.filter(
-                            org_positions__department=effective_target_dept,
-                            user_roles__role=step_def.role_required,
-                            is_active=True,
-                            is_approver=True
-                        ).distinct().first()
+                    # Leave assigned_to=None so any authorized member of target_department can act
+                    assignee = None
                 else:
                     assignee_qs = User.objects.filter(user_roles__role=step_def.role_required, is_active=True, is_approver=True)
                     if division_id: assignee_qs = assignee_qs.filter(division=division_id)
@@ -747,11 +741,6 @@ class WorkflowEngine:
                 step_status = ApprovalStep.StepStatus.WAITING
 
             if step_status != ApprovalStep.StepStatus.ADDITIONAL:
-                step_target_dept = (
-                    (override_target_dept or step_def.target_department)
-                    if step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE
-                    else step_def.target_department
-                )
                 ApprovalStep.objects.create(
                     request=approval_request,
                     step_order=current_step_order,
@@ -759,8 +748,16 @@ class WorkflowEngine:
                     approver_type=step_def.approver_type,
                     assigned_to=assignee,
                     role_required=step_def.role_required,
-                    user_required=assignee if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR else step_def.user_required,
-                    target_department=step_target_dept,
+                    user_required=(
+                        assignee
+                        if step_def.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR
+                        else (
+                            None
+                            if step_def.approver_type == WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE
+                            else step_def.user_required
+                        )
+                    ),
+                    target_department=step_def.target_department,
                     required_inputs=step_def.required_inputs,
                     allow_adhoc=step_def.allow_adhoc,
                     adhoc_user=step_def.adhoc_user if step_def.allow_adhoc else None,
@@ -832,7 +829,7 @@ class WorkflowEngine:
             return True
         if current_step.assigned_to is not None:
             return current_step.assigned_to == approver
-        if current_step.user_required is not None:
+        if current_step.user_required is not None and current_step.approver_type != WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE:
             return current_step.user_required == approver
         if current_step.approver_type == WorkflowStepDefinition.ApproverType.REQUESTOR:
             if approval_request.requester == approver:
@@ -1100,6 +1097,31 @@ class WorkflowEngine:
                 ip_address=ip_address,
                 payload_snapshot=approval_request.payload,
             )
+
+        # Pin subsequent Purchasing department steps (e.g. Purchasing Team Review) on workflow 10 to the quotation uploader
+        if approval_request.workflow_id == 10:
+            current_req_keys = {
+                (i.get('key') if isinstance(i, dict) else i)
+                for i in (current_step.required_inputs or [])
+            }
+            if 'quotation' in current_req_keys or bool(step_data.get('quotation')):
+                purch_filter = Q(approver_type=WorkflowStepDefinition.ApproverType.PURCH_DEPT_HEAD)
+                if current_step.target_department_id:
+                    purch_filter |= Q(
+                        approver_type=WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE,
+                        target_department_id=current_step.target_department_id,
+                    )
+                else:
+                    purch_filter |= Q(approver_type=WorkflowStepDefinition.ApproverType.TARGET_DEPT_ROLE)
+
+                ApprovalStep.objects.filter(
+                    request=approval_request,
+                    step_order__gt=current_step.step_order,
+                ).filter(purch_filter).update(
+                    approver_type=WorkflowStepDefinition.ApproverType.USER,
+                    assigned_to=approver,
+                    user_required=approver,
+                )
 
         # Handle next_step_mode routing (e.g. Purchasing Approval skips Quotation Approval 1 & 2)
         if next_step_mode == 'PURCHASING_APPROVAL' and approval_request.workflow_id != 11:

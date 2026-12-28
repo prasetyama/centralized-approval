@@ -2,13 +2,14 @@ import csv
 import io
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+import zipfile
+from typing import Dict, List, Optional, Set, Tuple
 
+from django.contrib.auth.hashers import make_password
 from django.db import connection, transaction
 from rest_framework.exceptions import ValidationError
 
 from core.models import Company, Department, OrganizationStructure, User
-import bcrypt
 
 ALLOWED_EXTENSIONS = {'.csv', '.xlsx'}
 MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -48,24 +49,19 @@ def _format_display_name(username: str) -> str:
     return ' '.join(part.capitalize() for part in clean.split()) or username
 
 
-def _parse_uploaded_rows(uploaded_file) -> List[List[str]]:
+def parse_uploaded_matrix_bytes(filename: str, raw_bytes: bytes) -> List[List[str]]:
     """
     Validates extension, size, magic bytes/encoding, and parses CSV/XLSX in memory.
     Never writes raw uploaded files to disk.
     """
-    filename = os.path.basename(getattr(uploaded_file, 'name', '') or '')
-    _, ext = os.path.splitext(filename)
+    base_name = os.path.basename(filename or '')
+    _, ext = os.path.splitext(base_name)
     ext = ext.lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise ValidationError(
             f"Unsupported file type '{ext or 'unknown'}'. Only .csv and .xlsx files are allowed."
         )
 
-    file_size = getattr(uploaded_file, 'size', None)
-    if file_size is not None and file_size > MAX_UPLOAD_SIZE_BYTES:
-        raise ValidationError("File size exceeds maximum limit of 5 MB.")
-
-    raw_bytes = uploaded_file.read(MAX_UPLOAD_SIZE_BYTES + 1)
     if len(raw_bytes) > MAX_UPLOAD_SIZE_BYTES:
         raise ValidationError("File size exceeds maximum limit of 5 MB.")
     if not raw_bytes:
@@ -74,6 +70,16 @@ def _parse_uploaded_rows(uploaded_file) -> List[List[str]]:
     if ext == '.xlsx':
         if not raw_bytes.startswith(b'PK\x03\x04'):
             raise ValidationError("Invalid XLSX file signature.")
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes), 'r') as zf:
+                infos = zf.infolist()
+                if len(infos) > 200:
+                    raise ValidationError("Invalid XLSX archive: too many entries.")
+                if sum(info.file_size for info in infos) > 50 * 1024 * 1024:
+                    raise ValidationError("XLSX uncompressed content exceeds 50 MB limit.")
+        except zipfile.BadZipFile:
+            raise ValidationError("Corrupted XLSX archive.")
+
         try:
             import openpyxl
         except ImportError:
@@ -91,7 +97,6 @@ def _parse_uploaded_rows(uploaded_file) -> List[List[str]]:
         finally:
             wb.close()
 
-    # CSV parsing
     if b'\x00' in raw_bytes:
         raise ValidationError("Invalid CSV content: binary/null bytes detected.")
 
@@ -117,9 +122,6 @@ def _parse_uploaded_rows(uploaded_file) -> List[List[str]]:
 def _map_columns(header_row: List[str]) -> Dict[str, int]:
     """
     Maps column indices by header name, handling duplicate 'ApprovalEmail' columns positionally.
-    Expected order:
-      CompanyCode, Active, Departement, Position, UserAccount, User Email,
-      Approval1, ApprovalEmail, Approval2, ApprovalEmail, Approval3, ApprovalEmail
     """
     normalized = [re.sub(r'[^a-z0-9]', '', (h or '').strip().lower()) for h in header_row]
     col_map: Dict[str, int] = {}
@@ -170,142 +172,116 @@ def _cell(row: List[str], idx: Optional[int]) -> str:
     return row[idx]
 
 
-def _sync_sso_tables(email: str, name: str, department: str, role: str, username: str, raw_password: str):
+def _bulk_sync_sso_tables(sso_records: Dict[str, dict], bcrypt_hashed_pw: Optional[str]):
     """
-    Upserts user into SSO tables ('User Matrix', 'module_matrix' for APPROVAL only,
-    'user_module_role' for approval) and optionally 'users' (LocalUser) if present in db-rds.
+    Bulk upserts into SSO tables ('User Matrix', 'module_matrix', 'user_module_role', 'users')
+    using preloaded sets and executemany — zero per-row queries.
     """
+    if not sso_records:
+        return
+
     with connection.cursor() as cursor:
-        cursor.execute("SHOW TABLES LIKE 'User Matrix'")
-        if cursor.fetchone():
-            cursor.execute("SELECT id FROM `User Matrix` WHERE LOWER(email) = LOWER(%s) LIMIT 1", [email])
-            existing = cursor.fetchone()
-            if existing:
-                cursor.execute(
+        cursor.execute("SHOW TABLES")
+        existing_tables = {row[0] for row in cursor.fetchall()}
+
+        if 'User Matrix' in existing_tables:
+            cursor.execute("SELECT id, LOWER(email) FROM `User Matrix` WHERE email IS NOT NULL")
+            um_map = {email: row_id for row_id, email in cursor.fetchall() if email}
+
+            um_updates = []
+            um_inserts = []
+            for email, rec in sso_records.items():
+                if email in um_map:
+                    um_updates.append((rec['name'][:150], rec['department'][:150], rec['role'][:50], um_map[email]))
+                else:
+                    um_inserts.append((email[:255], rec['name'][:150], rec['department'][:150], rec['role'][:50]))
+
+            if um_updates:
+                cursor.executemany(
                     "UPDATE `User Matrix` SET name = %s, department = %s, role = %s, status = '1' WHERE id = %s",
-                    [name[:150], department[:150], role[:50], existing[0]],
+                    um_updates,
                 )
-            else:
-                cursor.execute(
+            if um_inserts:
+                cursor.executemany(
                     "INSERT INTO `User Matrix` (email, name, department, role, image, status) VALUES (%s, %s, %s, %s, '', '1')",
-                    [email[:255], name[:150], department[:150], role[:50]],
+                    um_inserts,
                 )
 
-        cursor.execute("SHOW TABLES LIKE 'module_matrix'")
-        if cursor.fetchone():
-            cursor.execute(
-                "SELECT id FROM `module_matrix` WHERE LOWER(email) = LOWER(%s) AND UPPER(module) = 'APPROVAL' LIMIT 1",
-                [email],
-            )
-            if not cursor.fetchone():
-                cursor.execute(
+        if 'module_matrix' in existing_tables:
+            cursor.execute("SELECT LOWER(email) FROM `module_matrix` WHERE UPPER(module) = 'APPROVAL'")
+            mm_emails = {row[0] for row in cursor.fetchall() if row[0]}
+            mm_inserts = [(email[:255],) for email in sso_records if email not in mm_emails]
+            if mm_inserts:
+                cursor.executemany(
                     "INSERT INTO `module_matrix` (email, module, operator) VALUES (%s, 'APPROVAL', 'EQ')",
-                    [email[:255]],
+                    mm_inserts,
                 )
 
-        cursor.execute("SHOW TABLES LIKE 'user_module_role'")
-        if cursor.fetchone():
+        if 'user_module_role' in existing_tables and 'module' in existing_tables:
             cursor.execute("SELECT code FROM `module` WHERE LOWER(code) = 'approval' LIMIT 1")
             mod_row = cursor.fetchone()
             if mod_row:
                 mod_code = mod_row[0]
-                cursor.execute(
-                    "SELECT id FROM `user_module_role` WHERE LOWER(email) = LOWER(%s) AND module_code = %s LIMIT 1",
-                    [email, mod_code],
-                )
-                if not cursor.fetchone():
-                    cursor.execute(
+                cursor.execute("SELECT LOWER(email) FROM `user_module_role` WHERE module_code = %s", [mod_code])
+                umr_emails = {row[0] for row in cursor.fetchall() if row[0]}
+                umr_inserts = [
+                    (
+                        email[:255],
+                        mod_code,
+                        'approval' if rec['role'].lower() == 'approver' else 'viewer',
+                    )
+                    for email, rec in sso_records.items()
+                    if email not in umr_emails
+                ]
+                if umr_inserts:
+                    cursor.executemany(
                         "INSERT INTO `user_module_role` (email, module_code, role) VALUES (%s, %s, %s)",
-                        [email[:255], mod_code, 'approval' if role.lower() == 'approver' else 'viewer'],
+                        umr_inserts,
                     )
 
-        cursor.execute("SHOW TABLES LIKE 'users'")
-        if cursor.fetchone() and raw_password:
-            try:
-                hashed_pw = bcrypt.hashpw(raw_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-            except Exception:
-                hashed_pw = None
+        if 'users' in existing_tables and bcrypt_hashed_pw:
+            cursor.execute("SELECT LOWER(username), LOWER(email) FROM `users`")
+            existing_local_users = set()
+            existing_local_emails = set()
+            for uname, uemail in cursor.fetchall():
+                if uname:
+                    existing_local_users.add(uname)
+                if uemail:
+                    existing_local_emails.add(uemail)
 
-            if hashed_pw:
-                cursor.execute("SELECT id FROM `users` WHERE LOWER(username) = LOWER(%s) OR LOWER(email) = LOWER(%s) LIMIT 1", [username, email])
-                if not cursor.fetchone():
-                    cursor.execute(
-                        "INSERT INTO `users` (username, password, role, fname, department, email) VALUES (%s, %s, %s, %s, %s, %s)",
-                        [username[:255], hashed_pw, role[:50], name[:255], department[:255], email[:125]],
-                    )
+            local_inserts = []
+            for email, rec in sso_records.items():
+                uname_low = rec['username'].lower()
+                if uname_low not in existing_local_users and email not in existing_local_emails:
+                    local_inserts.append((
+                        rec['username'][:255],
+                        bcrypt_hashed_pw,
+                        rec['role'][:50],
+                        rec['name'][:255],
+                        rec['department'][:255],
+                        email[:125],
+                    ))
+                    existing_local_users.add(uname_low)
+                    existing_local_emails.add(email)
+
+            if local_inserts:
+                cursor.executemany(
+                    "INSERT INTO `users` (username, password, role, fname, department, email) VALUES (%s, %s, %s, %s, %s, %s)",
+                    local_inserts,
+                )
 
 
-def _get_or_create_user(
-    username: str,
-    email: str,
-    department_name: str,
-    company: Company,
-    is_approver: bool,
-    raw_password: str,
-    stats: dict,
-) -> User:
+def parse_and_validate_rows(filename: str, raw_bytes: bytes) -> Tuple[List[dict], Dict[str, str], str, int]:
     """
-    Finds user by email first; if username collides with another email, generates a distinct username
-    so duplicate-account entries with different emails remain distinct users.
+    Synchronously validates the uploaded sheet and extracts active rows.
     """
-    existing = User.objects.filter(email__iexact=email).first()
-    if existing:
-        changed_fields = []
-        if is_approver and not existing.is_approver:
-            existing.is_approver = True
-            changed_fields.append('is_approver')
-        if not existing.is_active:
-            existing.is_active = True
-            changed_fields.append('is_active')
-        if not existing.primary_company_id and company:
-            existing.primary_company = company
-            changed_fields.append('primary_company')
-        if changed_fields:
-            existing.save(update_fields=changed_fields)
-        stats['users_updated'] += 1
-        return existing
-
-    # Ensure unique username if another email already owns this username
-    candidate_username = username
-    suffix = 1
-    while User.objects.filter(username__iexact=candidate_username).exists():
-        email_local = email.split('@', 1)[0]
-        if suffix == 1 and email_local.lower() != candidate_username.lower():
-            candidate_username = email_local
-        else:
-            candidate_username = f"{username}_{suffix}"
-        suffix += 1
-
-    display_name = _format_display_name(username)
-    parts = display_name.split(' ', 1)
-    first_name = parts[0]
-    last_name = parts[1] if len(parts) > 1 else ''
-
-    user = User(
-        username=candidate_username,
-        email=email,
-        first_name=first_name,
-        last_name=last_name,
-        primary_company=company,
-        is_approver=is_approver,
-        is_active=True,
-    )
-    user.set_password(raw_password)
-    user.save()
-    stats['users_created'] += 1
-    return user
-
-
-@transaction.atomic
-def import_user_matrix_file(uploaded_file, default_password: str = 'Delfi@2026') -> dict:
-    rows = _parse_uploaded_rows(uploaded_file)
+    rows = parse_uploaded_matrix_bytes(filename, raw_bytes)
     if len(rows) < 2:
         raise ValidationError("Sheet must contain a header row and at least one data row.")
 
     col_map = _map_columns(rows[0])
     data_rows = rows[1:]
 
-    # First pass: collect active rows and build username -> known valid email map
     active_entries = []
     email_by_account: Dict[str, str] = {}
     fallback_domain = 'delfi-chocolate.com'
@@ -365,12 +341,53 @@ def import_user_matrix_file(uploaded_file, default_password: str = 'Delfi@2026')
     if not active_entries:
         raise ValidationError("No active rows (Active=1) found in the uploaded file.")
 
+    return active_entries, email_by_account, fallback_domain, skipped_inactive
+
+
+@transaction.atomic
+def process_user_matrix_entries(
+    active_entries: List[dict],
+    email_by_account: Dict[str, str],
+    fallback_domain: str,
+    skipped_inactive: int,
+    default_password: str = 'ceres.123',
+) -> dict:
+    # Pre-hash password ONCE for the entire batch
+    django_hashed_pw = make_password(default_password)
+    bcrypt_hashed_pw = None
+    try:
+        import bcrypt
+        bcrypt_hashed_pw = bcrypt.hashpw(default_password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    except Exception:
+        pass
+
+    # Preload existing DB state in bulk
+    companies_by_code: Dict[str, Company] = {c.code: c for c in Company.objects.all()}
+    depts_by_name: Dict[str, Department] = {d.name.lower(): d for d in Department.objects.all()}
+    depts_by_code: Dict[str, Department] = {d.code.lower(): d for d in Department.objects.all()}
+
+    users_by_email: Dict[str, User] = {}
+    users_by_username: Dict[str, User] = {}
+    existing_usernames: Set[str] = set()
+    for u in User.objects.all():
+        if u.email:
+            users_by_email[u.email.lower()] = u
+        if u.username:
+            low_u = u.username.lower()
+            users_by_username[low_u] = u
+            existing_usernames.add(low_u)
+
+    org_by_key: Dict[Tuple[Optional[int], int, int], OrganizationStructure] = {
+        (o.company_id, o.user_id, o.department_id): o
+        for o in OrganizationStructure.objects.all()
+    }
+
     def resolve_email(account: str, explicit_email: Optional[str]) -> str:
         if explicit_email:
             return explicit_email
         if account in email_by_account:
             return email_by_account[account]
-        db_user = User.objects.filter(username__iexact=account).exclude(email='').first()
+        db_user = users_by_username.get(account)
         if db_user and db_user.email:
             email_by_account[account] = db_user.email.lower()
             return db_user.email.lower()
@@ -386,79 +403,133 @@ def import_user_matrix_file(uploaded_file, default_password: str = 'Delfi@2026')
         'departments_synced': 0,
         'org_mappings_synced': 0,
     }
-    seen_depts = set()
-    synced_sso_emails = set()
+
+    users_to_create: List[User] = []
+    users_to_update_map: Dict[int, User] = {}
+    sso_records: Dict[str, dict] = {}
+    depts_to_update: Dict[int, Department] = {}
+    pending_org_entries: List[dict] = []
+
+    def ensure_user(username: str, email: str, company: Company, is_approver: bool, sso_role: str, dept_name: str) -> User:
+        existing = users_by_email.get(email)
+        if existing:
+            changed = False
+            if is_approver and not existing.is_approver:
+                existing.is_approver = True
+                changed = True
+            if not existing.is_active:
+                existing.is_active = True
+                changed = True
+            if not existing.primary_company_id and company:
+                existing.primary_company = company
+                changed = True
+            if changed and existing.id:
+                users_to_update_map[existing.id] = existing
+                stats['users_updated'] += 1
+            sso_records.setdefault(email, {
+                'name': _format_display_name(username),
+                'department': dept_name,
+                'role': sso_role,
+                'username': existing.username,
+            })
+            return existing
+
+        candidate_username = username
+        suffix = 1
+        while candidate_username.lower() in existing_usernames:
+            email_local = email.split('@', 1)[0]
+            if suffix == 1 and email_local.lower() != candidate_username.lower():
+                candidate_username = email_local
+            else:
+                candidate_username = f"{username}_{suffix}"
+            suffix += 1
+
+        existing_usernames.add(candidate_username.lower())
+        display_name = _format_display_name(username)
+        parts = display_name.split(' ', 1)
+        new_user = User(
+            username=candidate_username,
+            email=email,
+            password=django_hashed_pw,
+            first_name=parts[0],
+            last_name=parts[1] if len(parts) > 1 else '',
+            primary_company=company,
+            is_approver=is_approver,
+            is_active=True,
+        )
+        users_by_email[email] = new_user
+        users_to_create.append(new_user)
+        stats['users_created'] += 1
+        sso_records.setdefault(email, {
+            'name': display_name,
+            'department': dept_name,
+            'role': sso_role,
+            'username': candidate_username,
+        })
+        return new_user
 
     for entry in active_entries:
-        company, _ = Company.objects.get_or_create(
-            code=entry['company_code'],
-            defaults={'name': f"Company {entry['company_code']}"},
-        )
+        comp_code = entry['company_code']
+        company = companies_by_code.get(comp_code)
+        if not company:
+            company = Company.objects.create(code=comp_code, name=f"Company {comp_code}")
+            companies_by_code[comp_code] = company
 
         dept_name = entry['department_name']
-        dept_code = 'DEPT_' + re.sub(r'[^A-Z0-9]+', '_', dept_name.upper()).strip('_')
-        dept_code = dept_code[:50]
-
-        dept = Department.objects.filter(name__iexact=dept_name).first()
-        if not dept:
-            dept = Department.objects.filter(code__iexact=dept_code).first()
+        dept_code = ('DEPT_' + re.sub(r'[^A-Z0-9]+', '_', dept_name.upper()).strip('_'))[:50]
+        dept = depts_by_name.get(dept_name.lower()) or depts_by_code.get(dept_code.lower())
         if not dept:
             dept = Department.objects.create(name=dept_name, code=dept_code, company=company)
+            depts_by_name[dept_name.lower()] = dept
+            depts_by_code[dept_code.lower()] = dept
 
         req_email = resolve_email(entry['user_account'], entry['user_email'])
-        req_user = _get_or_create_user(
-            username=entry['user_account'],
-            email=req_email,
-            department_name=dept_name,
-            company=company,
-            is_approver=False,
-            raw_password=default_password,
-            stats=stats,
-        )
-        if req_email not in synced_sso_emails:
-            _sync_sso_tables(
-                email=req_email,
-                name=_format_display_name(entry['user_account']),
-                department=dept_name,
-                role=entry['position'],
-                username=req_user.username,
-                raw_password=default_password,
-            )
-            synced_sso_emails.add(req_email)
+        req_user = ensure_user(entry['user_account'], req_email, company, False, entry['position'], dept_name)
 
         approver_users: Dict[int, User] = {}
-        for lvl, acc_key, email_key in (
-            (1, 'app1', 'app1_email'),
-            (2, 'app2', 'app2_email'),
-            (3, 'app3', 'app3_email'),
-        ):
+        for lvl, acc_key, email_key in ((1, 'app1', 'app1_email'), (2, 'app2', 'app2_email'), (3, 'app3', 'app3_email')):
             acc = entry[acc_key]
             if not acc or acc in ('null', 'none'):
                 continue
             app_email = resolve_email(acc, entry[email_key])
-            app_user = _get_or_create_user(
-                username=acc,
-                email=app_email,
-                department_name=dept_name,
-                company=company,
-                is_approver=True,
-                raw_password=default_password,
-                stats=stats,
-            )
-            approver_users[lvl] = app_user
-            if app_email not in synced_sso_emails:
-                _sync_sso_tables(
-                    email=app_email,
-                    name=_format_display_name(acc),
-                    department=dept_name,
-                    role='Approver',
-                    username=app_user.username,
-                    raw_password=default_password,
-                )
-                synced_sso_emails.add(app_email)
+            approver_users[lvl] = ensure_user(acc, app_email, company, True, 'Approver', dept_name)
 
-        # Update Department approver hierarchy
-        dept.company = dept.company or company
+        pending_org_entries.append({
+            'company': company,
+            'dept': dept,
+            'req_user': req_user,
+            'position': entry['position'],
+            'approver_users': approver_users,
+        })
+        stats['rows_processed'] += 1
+
+    if users_to_create:
+        User.objects.bulk_create(users_to_create, batch_size=500)
+        created_emails = [u.email.lower() for u in users_to_create]
+        for u in User.objects.filter(email__in=created_emails):
+            users_by_email[u.email.lower()] = u
+
+    if users_to_update_map:
+        User.objects.bulk_update(
+            list(users_to_update_map.values()),
+            ['is_approver', 'is_active', 'primary_company'],
+            batch_size=500,
+        )
+
+    org_to_create: List[OrganizationStructure] = []
+    org_to_update: Dict[int, OrganizationStructure] = {}
+
+    for item in pending_org_entries:
+        company = item['company']
+        dept = item['dept']
+        req_user = users_by_email[item['req_user'].email.lower()]
+        approver_users = {
+            lvl: users_by_email[u.email.lower()]
+            for lvl, u in item['approver_users'].items()
+        }
+
+        if not dept.company_id:
+            dept.company = company
         if 1 in approver_users:
             dept.approver_1 = approver_users[1]
         if 2 in approver_users:
@@ -466,25 +537,63 @@ def import_user_matrix_file(uploaded_file, default_password: str = 'Delfi@2026')
         if 3 in approver_users:
             dept.approver_3 = approver_users[3]
         dept.dept_head = approver_users.get(2) or approver_users.get(1) or dept.dept_head
-        dept.save()
-        if dept.id not in seen_depts:
-            seen_depts.add(dept.id)
-            stats['departments_synced'] += 1
+        depts_to_update[dept.id] = dept
 
-        # Map Requestor -> aw_organization_structure
-        OrganizationStructure.objects.update_or_create(
-            company=company,
-            user=req_user,
-            department=dept,
-            defaults={
-                'position_title': entry['position'],
-                'level_order': 1,
-                'reports_to': approver_users.get(1) or approver_users.get(2),
-                'is_dept_head': False,
-            },
-        )
+        reports_to_user = approver_users.get(1) or approver_users.get(2)
+        org_key = (company.id, req_user.id, dept.id)
+        existing_org = org_by_key.get(org_key)
+        if existing_org:
+            existing_org.position_title = item['position']
+            existing_org.level_order = 1
+            existing_org.reports_to = reports_to_user
+            existing_org.is_dept_head = False
+            if existing_org.id:
+                org_to_update[existing_org.id] = existing_org
+        else:
+            new_org = OrganizationStructure(
+                company=company,
+                user=req_user,
+                department=dept,
+                position_title=item['position'],
+                level_order=1,
+                reports_to=reports_to_user,
+                is_dept_head=False,
+            )
+            org_by_key[org_key] = new_org
+            org_to_create.append(new_org)
         stats['org_mappings_synced'] += 1
-        stats['rows_processed'] += 1
 
+    if depts_to_update:
+        Department.objects.bulk_update(
+            list(depts_to_update.values()),
+            ['company', 'approver_1', 'approver_2', 'approver_3', 'dept_head'],
+            batch_size=200,
+        )
+        stats['departments_synced'] = len(depts_to_update)
+
+    if org_to_create:
+        OrganizationStructure.objects.bulk_create(org_to_create, batch_size=500)
+    if org_to_update:
+        OrganizationStructure.objects.bulk_update(
+            list(org_to_update.values()),
+            ['position_title', 'level_order', 'reports_to', 'is_dept_head'],
+            batch_size=500,
+        )
+
+    _bulk_sync_sso_tables(sso_records, bcrypt_hashed_pw)
     return stats
 
+
+def import_user_matrix_file(uploaded_file, default_password: str = 'ceres.123') -> dict:
+    filename = getattr(uploaded_file, 'name', '') or ''
+    raw_bytes = uploaded_file.read(MAX_UPLOAD_SIZE_BYTES + 1)
+    active_entries, email_by_account, fallback_domain, skipped_inactive = parse_and_validate_rows(
+        filename, raw_bytes
+    )
+    return process_user_matrix_entries(
+        active_entries=active_entries,
+        email_by_account=email_by_account,
+        fallback_domain=fallback_domain,
+        skipped_inactive=skipped_inactive,
+        default_password=default_password,
+    )

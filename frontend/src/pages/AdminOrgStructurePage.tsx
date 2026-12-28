@@ -93,9 +93,9 @@ export const AdminOrgStructurePage = () => {
     });
 
     const { data: departmentsData, isLoading: isDeptsLoading } = useQuery<any>({
-        queryKey: ['admin-departments', selectedCompanyId, debouncedSearch, deptPage, deptPageSize],
+        queryKey: ['admin-departments', selectedCompanyId, debouncedSearch],
         queryFn: () => {
-            const params: any = { page: deptPage, page_size: deptPageSize };
+            const params: any = {};
             if (selectedCompanyId) params.company = selectedCompanyId;
             if (debouncedSearch) params.search = debouncedSearch;
             return api.get('/admin/departments', { params });
@@ -106,7 +106,7 @@ export const AdminOrgStructurePage = () => {
     const { data: allDepartmentsData } = useQuery<any>({
         queryKey: ['admin-departments-all', selectedCompanyId],
         queryFn: () => {
-            const params: any = { page_size: 1000 };
+            const params: any = {};
             if (selectedCompanyId) params.company = selectedCompanyId;
             return api.get('/admin/departments', { params });
         },
@@ -130,8 +130,8 @@ export const AdminOrgStructurePage = () => {
     });
 
     const companies = companiesData?.results || [];
-    const departments = departmentsData?.results || [];
-    const allDepartments = allDepartmentsData?.results || departments;
+    const departments = Array.isArray(departmentsData) ? departmentsData : (departmentsData?.results || []);
+    const allDepartments = Array.isArray(allDepartmentsData) ? allDepartmentsData : (allDepartmentsData?.results || departments);
     const users = usersData?.results || [];
     const orgNodes = orgStructuresData?.results || [];
 
@@ -333,6 +333,11 @@ export const AdminOrgStructurePage = () => {
         );
     });
 
+    const paginatedDepartments = filteredDepartments.slice(
+        (deptPage - 1) * deptPageSize,
+        deptPage * deptPageSize
+    );
+
     const filteredNodes = orgNodes.filter((node: any) => {
         if (!searchTerm) return true;
         const term = searchTerm.toLowerCase();
@@ -493,7 +498,7 @@ export const AdminOrgStructurePage = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 text-sm">
-                                    {filteredDepartments.map((dept: any) => (
+                                    {paginatedDepartments.map((dept: any) => (
                                         <tr key={dept.id} className="hover:bg-slate-50/70 transition-colors">
                                             <td className="py-3.5 px-4">
                                                 <div className="font-bold text-slate-900">{dept.name}</div>
@@ -607,11 +612,11 @@ export const AdminOrgStructurePage = () => {
                             </table>
                         </div>
                     )}
-                    {departmentsData?.count !== undefined && departmentsData.count > 0 && (
+                    {filteredDepartments.length > 0 && (
                         <Pagination
                             currentPage={deptPage}
                             pageSize={deptPageSize}
-                            totalCount={departmentsData.count}
+                            totalCount={filteredDepartments.length}
                             onPageChange={setDeptPage}
                             onPageSizeChange={(size) => {
                                 setDeptPageSize(size);

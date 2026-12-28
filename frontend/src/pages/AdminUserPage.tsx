@@ -305,7 +305,25 @@ export const AdminUserPage = () => {
                                         const res: any = await api.post('/admin/users/import-matrix/', formData, {
                                             headers: { 'Content-Type': 'multipart/form-data' },
                                         });
-                                        setImportStats(res?.data || null);
+                                        if (res?.job_id && res?.status === 'PROCESSING') {
+                                            let finalStats = null;
+                                            for (let attempt = 0; attempt < 60; attempt++) {
+                                                await new Promise((resolve) => setTimeout(resolve, 1500));
+                                                const statusRes: any = await api.get('/admin/users/import-matrix-status/', {
+                                                    params: { job_id: res.job_id },
+                                                });
+                                                if (statusRes?.status === 'SUCCESS') {
+                                                    finalStats = statusRes.data || null;
+                                                    break;
+                                                }
+                                                if (statusRes?.status === 'FAILED') {
+                                                    throw new Error(statusRes.error || 'Import gagal di background.');
+                                                }
+                                            }
+                                            setImportStats(finalStats);
+                                        } else {
+                                            setImportStats(res?.data || null);
+                                        }
                                         addToast('User Matrix berhasil di-import ke SSO & Approval Hub.', 'success');
                                         queryClient.invalidateQueries({ queryKey: ['admin-users'] });
                                     } catch (err: any) {
