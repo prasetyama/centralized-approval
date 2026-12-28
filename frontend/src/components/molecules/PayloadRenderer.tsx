@@ -33,31 +33,36 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
 
         if (moduleCode !== 'PR_NON_TRADE' || !payload) return;
 
-        if (payload.car_tbr_no) {
+        const isValidCode = (val?: string) => {
+            const s = String(val || '').trim().toLowerCase();
+            return Boolean(s) && !['-', 'n/a', 'na', 'null', 'none'].includes(s);
+        };
+
+        if (isValidCode(payload.car_tbr_no)) {
             prNonTradeService.searchCarNumbers(payload.car_tbr_no).then(res => {
                 const list = Array.isArray(res) ? res : res.results || [];
-                const match = list.find(i => String(i.code).trim() === String(payload.car_tbr_no).trim()) || list[0];
+                const match = list.find(i => String(i.code).trim() === String(payload.car_tbr_no).trim());
                 if (match) setCarTbrDesc(match.description || match.name || '');
             }).catch(() => { });
         }
-        if (payload.asset_no) {
+        if (isValidCode(payload.asset_no)) {
             prNonTradeService.searchAssets(payload.asset_no).then(res => {
                 const list = Array.isArray(res) ? res : res.results || [];
-                const match = list.find(i => String(i.code).trim() === String(payload.asset_no).trim()) || list[0];
+                const match = list.find(i => String(i.code).trim() === String(payload.asset_no).trim());
                 if (match) setAssetDesc(match.description || match.name || match.category || '');
             }).catch(() => { });
         }
-        if (payload.wbs_no) {
+        if (isValidCode(payload.wbs_no)) {
             prNonTradeService.searchWBS(payload.wbs_no).then(res => {
                 const list = Array.isArray(res) ? res : res.results || [];
-                const match = list.find(i => String(i.code).trim() === String(payload.wbs_no).trim()) || list[0];
+                const match = list.find(i => String(i.code).trim() === String(payload.wbs_no).trim());
                 if (match) setWbsDesc(match.description || match.name || '');
             }).catch(() => { });
         }
-        if (payload.equipment_name) {
+        if (isValidCode(payload.equipment_name)) {
             prNonTradeService.searchEquipments(payload.equipment_name).then(res => {
                 const list = Array.isArray(res) ? res : res.results || [];
-                const match = list.find(i => String(i.code).trim() === String(payload.equipment_name).trim() || (i.name && i.name.trim() === String(payload.equipment_name).trim())) || list[0];
+                const match = list.find(i => String(i.code).trim() === String(payload.equipment_name).trim() || (i.name && i.name.trim() === String(payload.equipment_name).trim()));
                 if (match) setEquipmentDesc(match.description || (match.plant ? `Plant: ${match.plant}` : '') || '');
             }).catch(() => { });
         }
