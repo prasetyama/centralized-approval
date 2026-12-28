@@ -1437,15 +1437,21 @@ class FormSubmission(models.Model):
             date_obj = timezone.localdate()
         year = date_obj.year
         prefix = (module_code or 'FORM').upper().replace(' ', '_')
-        count = cls.objects.filter(
-            module__code__iexact=prefix,
-            created_at__year=year
-        ).count() + 1
-        candidate = f"{prefix}/{year}/{count:06d}"
-        while cls.objects.filter(transaction_id=candidate).exists():
-            count += 1
-            candidate = f"{prefix}/{year}/{count:06d}"
-        return candidate
+        seq_key = f"FORM_{prefix}"[:50]
+        with transaction.atomic():
+            seq, _ = PRNonTradeSequence.objects.select_for_update().get_or_create(
+                code_name=seq_key,
+                year=year,
+                defaults={'last_number': 0},
+            )
+            seq.last_number += 1
+            seq.save()
+            candidate = f"{prefix}/{year}/{seq.last_number:06d}"
+            while cls.objects.filter(transaction_id=candidate).exists():
+                seq.last_number += 1
+                seq.save()
+                candidate = f"{prefix}/{year}/{seq.last_number:06d}"
+            return candidate
 
 
 class PikScope(models.Model):

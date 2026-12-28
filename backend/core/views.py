@@ -14,7 +14,7 @@ from django.db import transaction
 from django.db.models import Q, Prefetch, Count
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 import logging
 import csv
@@ -2385,18 +2385,49 @@ class FormSubmissionViewSet(viewsets.ModelViewSet):
             qs = qs.filter(requester=user)
         return qs
 
-    def _resolve_module_and_workflow(self, request_data, instance=None):
-        module_code = request_data.get('module_code') or (instance.module.code if instance else None) or 'PIK'
+    def _check_module_access(self, request, module):
+        user = request.user
+        if user.is_superuser or user.is_staff:
+            return
+        token_payload = request.auth if isinstance(request.auth, dict) else {}
+        module_access = token_payload.get('module_access') or {}
+        module_roles = token_payload.get('module_roles') or {}
+        allowed = {str(k).upper() for k in module_access.keys()} | {str(k).upper() for k in module_roles.keys()}
+        code_upper = module.code.upper()
+        aliases = {code_upper}
+        if code_upper in ('PIK', 'FORM_PIK'):
+            aliases |= {'PIK', 'FORM_PIK'}
+        if not (aliases & allowed):
+            raise PermissionDenied(f"You do not have access to form module '{module.code}'.")
+
+    def _validate_payload(self, payload):
+        import json
+        if not isinstance(payload, dict):
+            raise ValidationError("payload must be a JSON object.")
+        if len(json.dumps(payload, ensure_ascii=False).encode('utf-8')) > 262144:
+            raise ValidationError("payload exceeds maximum allowed size (256 KB).")
+
+    def _resolve_module_and_workflow(self, request, instance=None):
+        request_data = request.data
+        module_code = str(request_data.get('module_code') or (instance.module.code if instance else '') or 'PIK').strip()
         module = Module.objects.filter(code__iexact=module_code, is_active=True).first()
         if not module:
             raise ValidationError(f"Module '{module_code}' not found or inactive.")
 
+        self._check_module_access(request, module)
+
         workflow = instance.workflow if instance else None
         workflow_id = request_data.get('workflow') or request_data.get('workflow_id')
-        if workflow_id:
-            workflow = WorkflowDefinition.objects.filter(id=workflow_id, module=module, is_active=True).first()
+        if workflow_id is not None and str(workflow_id).strip() != '':
+            try:
+                wf_id_int = int(workflow_id)
+            except (ValueError, TypeError):
+                raise ValidationError("workflow_id must be a valid integer.")
+            workflow = WorkflowDefinition.objects.filter(id=wf_id_int, module=module, is_active=True).first()
+            if not workflow:
+                raise ValidationError(f"Workflow ID {wf_id_int} not found for module '{module.code}'.")
         elif not workflow:
-            if module.code.upper() == 'PIK':
+            if module.code.upper() in ('PIK', 'FORM_PIK'):
                 workflow = WorkflowDefinition.objects.filter(id=15, is_active=True).first()
             if not workflow:
                 workflow = WorkflowDefinition.objects.filter(module=module, is_active=True).order_by('id').first()
@@ -2433,13 +2464,12 @@ class FormSubmissionViewSet(viewsets.ModelViewSet):
         from core.models import FormSubmission
         from core.serializers import FormSubmissionSerializer
 
-        module, workflow = self._resolve_module_and_workflow(request.data)
+        module, workflow = self._resolve_module_and_workflow(request)
         payload = request.data.get('payload') or {}
-        if not isinstance(payload, dict):
-            raise ValidationError("payload must be a JSON object.")
+        self._validate_payload(payload)
 
-        department = (request.data.get('department') or payload.get('department') or '').strip()
-        title = (request.data.get('title') or payload.get('project_name') or f"{module.name} Request").strip()
+        department = str(request.data.get('department') or payload.get('department') or '').strip()[:150]
+        title = str(request.data.get('title') or payload.get('project_name') or f"{module.name} Request").strip()[:300]
         should_submit = str(request.data.get('submit', '')).lower() in ('true', '1', 'yes') or str(request.data.get('status', '')).upper() == 'SUBMITTED'
 
         transaction_id = FormSubmission.generate_transaction_id(module.code)
@@ -2473,17 +2503,16 @@ class FormSubmissionViewSet(viewsets.ModelViewSet):
         if instance.status != 'DRAFT' and instance.approval_request_id:
             raise ValidationError("Only DRAFT submissions can be edited here.")
 
-        module, workflow = self._resolve_module_and_workflow(request.data, instance=instance)
+        module, workflow = self._resolve_module_and_workflow(request, instance=instance)
         payload = request.data.get('payload')
         if payload is not None:
-            if not isinstance(payload, dict):
-                raise ValidationError("payload must be a JSON object.")
+            self._validate_payload(payload)
             instance.payload = payload
 
         if 'department' in request.data or (isinstance(instance.payload, dict) and 'department' in instance.payload):
-            instance.department = (request.data.get('department') or instance.payload.get('department') or '').strip()
+            instance.department = str(request.data.get('department') or instance.payload.get('department') or '').strip()[:150]
         if 'title' in request.data:
-            instance.title = (request.data.get('title') or instance.title).strip()
+            instance.title = str(request.data.get('title') or instance.title).strip()[:300]
         instance.module = module
         instance.workflow = workflow
         instance.save()
@@ -2500,6 +2529,15 @@ class FormSubmissionViewSet(viewsets.ModelViewSet):
             },
             status=status.HTTP_200_OK,
         )
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if instance.status != 'DRAFT' or instance.approval_request_id is not None:
+            return Response(
+                {'success': False, 'message': 'Only DRAFT submissions can be deleted.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=['post'])
     def submit(self, request, pk=None):
