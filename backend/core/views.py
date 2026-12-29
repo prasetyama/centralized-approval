@@ -2594,6 +2594,77 @@ class PikWorkScopeTreeView(APIView):
         return Response({'success': True, 'data': data}, status=status.HTTP_200_OK)
 
 
+class ContractorListView(APIView):
+    """
+    GET /api/v1/contractors/
+    Returns active master contractors, optionally filtered by ?search=.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from core.models import Contractor
+
+        qs = Contractor.objects.filter(is_active=True)
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search))
+
+        data = [
+            {
+                'id': c.id,
+                'code': c.code,
+                'name': c.name,
+                'last_update': c.last_update.isoformat() if c.last_update else None,
+            }
+            for c in qs.order_by('name')
+        ]
+        return Response({'success': True, 'data': data}, status=status.HTTP_200_OK)
+
+
+class ContractorEmployeeListView(APIView):
+    """
+    GET /api/v1/contractor-employees/
+    Returns active contractor employees filtered by ?contractor=<id|code|name> and/or ?search=.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from core.models import ContractorEmployee
+
+        qs = ContractorEmployee.objects.select_related('contractor').filter(
+            is_active=True,
+            contractor__is_active=True,
+        )
+        contractor_param = (request.query_params.get('contractor') or '').strip()
+        if contractor_param:
+            if contractor_param.isdigit():
+                qs = qs.filter(contractor_id=int(contractor_param))
+            else:
+                qs = qs.filter(
+                    Q(contractor__code__iexact=contractor_param)
+                    | Q(contractor__name__iexact=contractor_param)
+                )
+
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                Q(display_name__icontains=search) | Q(employee_id__icontains=search)
+            )
+
+        data = [
+            {
+                'id': e.id,
+                'contractor_id': e.contractor_id,
+                'contractor_code': e.contractor.code,
+                'contractor_name': e.contractor.name,
+                'employee_id': e.employee_id,
+                'display_name': e.display_name,
+            }
+            for e in qs.order_by('display_name')[:500]
+        ]
+        return Response({'success': True, 'data': data}, status=status.HTTP_200_OK)
+
+
 
 
 

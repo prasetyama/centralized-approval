@@ -1,0 +1,5931 @@
+{
+  "contractors": [
+    {
+      "code": "ABBA TEKNIK INDONESIA",
+      "name": "ABBA TEKNIK INDONESIA",
+      "last_update": null
+    },
+    {
+      "code": "ALFA OMEGA",
+      "name": "ALFA OMEGA",
+      "last_update": null
+    },
+    {
+      "code": "ALMEGA",
+      "name": "ALMEGA",
+      "last_update": null
+    },
+    {
+      "code": "APM",
+      "name": "APM",
+      "last_update": null
+    },
+    {
+      "code": "ARYA JAYA",
+      "name": "ARYA JAYA",
+      "last_update": null
+    },
+    {
+      "code": "ASCON MULTI PRATAMA",
+      "name": "ASCON MULTI PRATAMA",
+      "last_update": null
+    },
+    {
+      "code": "ATLASCOPCO",
+      "name": "ATLASCOPCO",
+      "last_update": null
+    },
+    {
+      "code": "BBS",
+      "name": "BBS",
+      "last_update": null
+    },
+    {
+      "code": "BERT TEKNIK",
+      "name": "BERT TEKNIK",
+      "last_update": "2024-07-17"
+    },
+    {
+      "code": "BISMA",
+      "name": "BISMA",
+      "last_update": null
+    },
+    {
+      "code": "BONDOR",
+      "name": "BONDOR",
+      "last_update": null
+    },
+    {
+      "code": "CHIWA INDONESIA",
+      "name": "CHIWA INDONESIA",
+      "last_update": null
+    },
+    {
+      "code": "CITAS OTIS ELEVATOR",
+      "name": "CITAS OTIS ELEVATOR",
+      "last_update": null
+    },
+    {
+      "code": "CKT",
+      "name": "CKT",
+      "last_update": null
+    },
+    {
+      "code": "CRYSTAL",
+      "name": "CRYSTAL",
+      "last_update": null
+    },
+    {
+      "code": "CSM",
+      "name": "CSM",
+      "last_update": null
+    },
+    {
+      "code": "DELTA INST",
+      "name": "DELTA INST",
+      "last_update": null
+    },
+    {
+      "code": "EDRA",
+      "name": "EDRA",
+      "last_update": null
+    },
+    {
+      "code": "EURO TRUCKS",
+      "name": "EURO TRUCKS",
+      "last_update": null
+    },
+    {
+      "code": "EUROASIA TEKNIK",
+      "name": "EUROASIA TEKNIK",
+      "last_update": null
+    },
+    {
+      "code": "FASINDO",
+      "name": "FASINDO",
+      "last_update": null
+    },
+    {
+      "code": "FLEX LINK",
+      "name": "FLEX LINK",
+      "last_update": "2024-07-24"
+    },
+    {
+      "code": "FORBO",
+      "name": "FORBO",
+      "last_update": null
+    },
+    {
+      "code": "GARUDA JAYA",
+      "name": "GARUDA JAYA",
+      "last_update": "2024-08-06"
+    },
+    {
+      "code": "GLOBAL TRI MANDIRI",
+      "name": "GLOBAL TRI MANDIRI",
+      "last_update": null
+    },
+    {
+      "code": "GWS",
+      "name": "GWS",
+      "last_update": null
+    },
+    {
+      "code": "HERMON PANCAKARSA LIBRATAMA",
+      "name": "HERMON PANCAKARSA LIBRATAMA",
+      "last_update": null
+    },
+    {
+      "code": "IFORTE SOLUSI INFOTEK",
+      "name": "IFORTE SOLUSI INFOTEK",
+      "last_update": null
+    },
+    {
+      "code": "INDO KOMPRESIGMA",
+      "name": "INDO KOMPRESIGMA",
+      "last_update": null
+    },
+    {
+      "code": "INTERMARKET",
+      "name": "INTERMARKET",
+      "last_update": "2025-02-20"
+    },
+    {
+      "code": "INTI SOLUSI INDUSTRI",
+      "name": "INTI SOLUSI INDUSTRI",
+      "last_update": null
+    },
+    {
+      "code": "ISHIDA",
+      "name": "ISHIDA",
+      "last_update": "2024-08-22"
+    },
+    {
+      "code": "ITA RAHAYU",
+      "name": "ITA RAHAYU",
+      "last_update": null
+    },
+    {
+      "code": "JAYA TEKNIK",
+      "name": "JAYA TEKNIK",
+      "last_update": null
+    },
+    {
+      "code": "KADESH VA",
+      "name": "KADESH VA",
+      "last_update": null
+    },
+    {
+      "code": "LARAS CIPTA",
+      "name": "LARAS CIPTA",
+      "last_update": null
+    },
+    {
+      "code": "LINESIA ADORA LESTARI",
+      "name": "LINESIA ADORA LESTARI",
+      "last_update": null
+    },
+    {
+      "code": "LINTAS ARTA",
+      "name": "LINTAS ARTA",
+      "last_update": null
+    },
+    {
+      "code": "MBP",
+      "name": "MBP",
+      "last_update": null
+    },
+    {
+      "code": "METLER TOLEDO INDONESIA",
+      "name": "METLER TOLEDO INDONESIA",
+      "last_update": null
+    },
+    {
+      "code": "MMI",
+      "name": "MMI",
+      "last_update": null
+    },
+    {
+      "code": "MUTIARA",
+      "name": "MUTIARA",
+      "last_update": null
+    },
+    {
+      "code": "PRINTECH",
+      "name": "PRINTECH",
+      "last_update": null
+    },
+    {
+      "code": "PROSPER MEGA",
+      "name": "PROSPER MEGA",
+      "last_update": null
+    },
+    {
+      "code": "PSA",
+      "name": "PSA",
+      "last_update": null
+    },
+    {
+      "code": "PUMA MAKMUR",
+      "name": "PUMA MAKMUR",
+      "last_update": null
+    },
+    {
+      "code": "PURA",
+      "name": "PURA",
+      "last_update": null
+    },
+    {
+      "code": "RENTOKIL",
+      "name": "RENTOKIL",
+      "last_update": null
+    },
+    {
+      "code": "RHACINDO",
+      "name": "RHACINDO",
+      "last_update": null
+    },
+    {
+      "code": "ROTO ROTER",
+      "name": "ROTO ROTER",
+      "last_update": null
+    },
+    {
+      "code": "SATU BAUT",
+      "name": "SATU BAUT",
+      "last_update": null
+    },
+    {
+      "code": "SEKAWAN",
+      "name": "SEKAWAN",
+      "last_update": null
+    },
+    {
+      "code": "SINAR MUTIARA EPC",
+      "name": "SINAR MUTIARA EPC",
+      "last_update": null
+    },
+    {
+      "code": "SKI",
+      "name": "SKI",
+      "last_update": null
+    },
+    {
+      "code": "SKI/Soilen",
+      "name": "SKI/Soilen",
+      "last_update": null
+    },
+    {
+      "code": "SMART TEKNIK",
+      "name": "SMART TEKNIK",
+      "last_update": null
+    },
+    {
+      "code": "SSI SCHAFER",
+      "name": "SSI SCHAFER",
+      "last_update": null
+    },
+    {
+      "code": "SUKMA ABADI INDONESIA",
+      "name": "SUKMA ABADI INDONESIA",
+      "last_update": null
+    },
+    {
+      "code": "SURYA MEIDEN",
+      "name": "SURYA MEIDEN",
+      "last_update": null
+    },
+    {
+      "code": "SURYA PUTRA",
+      "name": "SURYA PUTRA",
+      "last_update": null
+    },
+    {
+      "code": "SYSPEX",
+      "name": "SYSPEX",
+      "last_update": null
+    },
+    {
+      "code": "TOTAL ENERGI",
+      "name": "TOTAL ENERGI",
+      "last_update": null
+    },
+    {
+      "code": "TRANE",
+      "name": "TRANE",
+      "last_update": null
+    },
+    {
+      "code": "TRICO",
+      "name": "TRICO",
+      "last_update": null
+    },
+    {
+      "code": "UTS",
+      "name": "UTS",
+      "last_update": null
+    },
+    {
+      "code": "VINATAMA MAS",
+      "name": "VINATAMA MAS",
+      "last_update": null
+    },
+    {
+      "code": "VEKTORDAYA MEKATRIKA",
+      "name": "VEKTORDAYA MEKATRIKA",
+      "last_update": "2024-08-22"
+    },
+    {
+      "code": "WASKITA",
+      "name": "WASKITA",
+      "last_update": null
+    },
+    {
+      "code": "COMPUGRAF",
+      "name": "COMPUGRAF",
+      "last_update": "2024-08-26"
+    },
+    {
+      "code": "INTI SARANA",
+      "name": "INTI SARANA",
+      "last_update": "2025-02-03"
+    },
+    {
+      "code": "DOMINO PRINTING",
+      "name": "DOMINO PRINTING",
+      "last_update": "2025-02-13"
+    },
+    {
+      "code": "RAGIL JAYA",
+      "name": "RAGIL JAYA",
+      "last_update": "2025-03-05"
+    },
+    {
+      "code": "SEI",
+      "name": "SEI",
+      "last_update": "2025-04-17"
+    },
+    {
+      "code": "SINERGI ERA",
+      "name": "SINERGI ERA",
+      "last_update": "2025-04-30"
+    },
+    {
+      "code": "PHB",
+      "name": "PHB",
+      "last_update": "2025-06-02"
+    },
+    {
+      "code": "REETHAU CLEAN ENERGY",
+      "name": "REETHAU CLEAN ENERGY",
+      "last_update": "2025-06-12"
+    },
+    {
+      "code": "TETRA DAYA MANDIRI",
+      "name": "TETRA DAYA MANDIRI",
+      "last_update": "2025-06-25"
+    },
+    {
+      "code": "YONGLI INDONESIA",
+      "name": "YONGLI INDONESIA",
+      "last_update": "2025-07-02"
+    },
+    {
+      "code": "AIR CONTECH",
+      "name": "AIR CONTECH",
+      "last_update": "2025-07-02"
+    },
+    {
+      "code": "METROPOLITAN BAYU TAMA",
+      "name": "METROPOLITAN BAYU TAMA",
+      "last_update": "2025-07-16"
+    },
+    {
+      "code": "SMARTEK",
+      "name": "SMARTEK",
+      "last_update": "2025-07-16"
+    },
+    {
+      "code": "FORBES MARSHALL INDONESIA",
+      "name": "FORBES MARSHALL INDONESIA",
+      "last_update": "2025-08-07"
+    },
+    {
+      "code": "SSI SOLUSINDO",
+      "name": "SSI SOLUSINDO",
+      "last_update": null
+    },
+    {
+      "code": "PLANEET",
+      "name": "PLANEET",
+      "last_update": "2025-10-22"
+    },
+    {
+      "code": "SATRIA SAKTI PERKASA",
+      "name": "SATRIA SAKTI PERKASA",
+      "last_update": "2025-10-22"
+    },
+    {
+      "code": "GIN",
+      "name": "GIN",
+      "last_update": "2025-11-13"
+    },
+    {
+      "code": "LESTARI JAYA PERKASA AGUNG",
+      "name": "LESTARI JAYA PERKASA AGUNG",
+      "last_update": "2026-01-07"
+    },
+    {
+      "code": "ANCHOR",
+      "name": "ANCHOR",
+      "last_update": "2026-04-02"
+    },
+    {
+      "code": "UTOMO SOLARUV",
+      "name": "UTOMO SOLARUV",
+      "last_update": "2026-05-21"
+    },
+    {
+      "code": "MURIFA SEJAHTERA",
+      "name": "MURIFA SEJAHTERA",
+      "last_update": "2026-11-06"
+    },
+    {
+      "code": "LUWES SOLUSI SPASIAL",
+      "name": "LUWES SOLUSI SPASIAL",
+      "last_update": "2026-11-25"
+    },
+    {
+      "code": "ADTEK",
+      "name": "ADTEK",
+      "last_update": null
+    },
+    {
+      "code": "AUTONIC PACK",
+      "name": "AUTONIC PACK",
+      "last_update": null
+    },
+    {
+      "code": "BUHLER",
+      "name": "BUHLER",
+      "last_update": null
+    },
+    {
+      "code": "CIPTA NIAGA GAS",
+      "name": "CIPTA NIAGA GAS",
+      "last_update": null
+    },
+    {
+      "code": "INDOTECH",
+      "name": "INDOTECH",
+      "last_update": null
+    },
+    {
+      "code": "INTI SURYA",
+      "name": "INTI SURYA",
+      "last_update": null
+    },
+    {
+      "code": "RIECKERMAN",
+      "name": "RIECKERMAN",
+      "last_update": null
+    },
+    {
+      "code": "RESTOMART / NAYATI",
+      "name": "RESTOMART / NAYATI",
+      "last_update": null
+    },
+    {
+      "code": "SIEMENS",
+      "name": "SIEMENS",
+      "last_update": null
+    }
+  ],
+  "employees": [
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50021",
+      "display_name": "ARDHI MUKHTAR RAMADHAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50022",
+      "display_name": "ABDUL ILHAM SYAPUTRA"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50023",
+      "display_name": "MUHAMMAD RENDI ADITIYA"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50024",
+      "display_name": "FAUZAN AGUNG"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50025",
+      "display_name": "HERMAWAN MULYADI"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50026",
+      "display_name": "NUROHMAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50027",
+      "display_name": "ASEP RUSMANA"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50028",
+      "display_name": "WARITSUN MA'RUF"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50029",
+      "display_name": "UJANG"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50030",
+      "display_name": "DEVI KURNIAWAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50031",
+      "display_name": "DEDE WARSITA"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50032",
+      "display_name": "WOWON"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50033",
+      "display_name": "TETEN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50034",
+      "display_name": "SYAMSUL JEFRI"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50035",
+      "display_name": "PEPEP SUPRIADI"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50036",
+      "display_name": "IBNU MIFTAH K"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50037",
+      "display_name": "ENGKUS KUSHENDAR"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50038",
+      "display_name": "ADHA DULHAPIT"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50039",
+      "display_name": "JAJANG"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "50040",
+      "display_name": "WANDI"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51351",
+      "display_name": "ACEP ADRIAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51352",
+      "display_name": "WAWAN GUNAWAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51353",
+      "display_name": "ANGGA APRIANTO"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51354",
+      "display_name": "M AKBAR FATHUR RAHMAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51355",
+      "display_name": "NICKY DANIA MUNANDAR"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51356",
+      "display_name": "HARI SAPARI"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51357",
+      "display_name": "DARRIEELL RADITYA ALVARO"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51358",
+      "display_name": "REDI SETIAWAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51359",
+      "display_name": "ILHAM FAJAR HADIAWAN S"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51360",
+      "display_name": "MULYANA"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51361",
+      "display_name": "NUR RIZKY"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51362",
+      "display_name": "RAIHAN IBNU LUTFHI"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51363",
+      "display_name": "CHANDRA ADITHYA RAMADHAN"
+    },
+    {
+      "contractor_name": "ABBA TEKNIK INDONESIA",
+      "employee_id": "51364",
+      "display_name": "TRIAS APRIANTO"
+    },
+    {
+      "contractor_name": "ADTEK",
+      "employee_id": "51251",
+      "display_name": "MUHAMAD SAEFUDIN"
+    },
+    {
+      "contractor_name": "ADTEK",
+      "employee_id": "51252",
+      "display_name": "RIDWAN SUTIAWAN"
+    },
+    {
+      "contractor_name": "AIR CONTECH",
+      "employee_id": "51821",
+      "display_name": "EDY SUSANTO"
+    },
+    {
+      "contractor_name": "AIR CONTECH",
+      "employee_id": "51822",
+      "display_name": "HERI MULYANTO"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50041",
+      "display_name": "JOKO SETIONO"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50042",
+      "display_name": "SIGIT PURWANTO"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50043",
+      "display_name": "IRSAN HADI"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50044",
+      "display_name": "EDI TRIYANTO"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50045",
+      "display_name": "IWAN LATIF"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50046",
+      "display_name": "SUPRIYADI"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50047",
+      "display_name": "FAHMI GUMILAR"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50048",
+      "display_name": "EDI SANTOSA"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50049",
+      "display_name": "ARMAN MAULANA"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50050",
+      "display_name": "TUHAD SETIAWAN"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50051",
+      "display_name": "AKHMAD JAELANI"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50052",
+      "display_name": "FAID AL RIZQI"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50053",
+      "display_name": "AGUS WIBOWO"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50054",
+      "display_name": "USMAN"
+    },
+    {
+      "contractor_name": "ALFA OMEGA",
+      "employee_id": "50055",
+      "display_name": "RAHAYU SLAMET HERIANTO"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50061",
+      "display_name": "ALPARIS SAJAKO"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50062",
+      "display_name": "YOGA PRATAMA"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50063",
+      "display_name": "AGUNG SINATRYA"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50064",
+      "display_name": "RIVAN WAHYUDI"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50065",
+      "display_name": "AHMAD ABDUL RAZAQ"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50066",
+      "display_name": "BUDI NURSUSANTO"
+    },
+    {
+      "contractor_name": "ALMEGA",
+      "employee_id": "50067",
+      "display_name": "ABDULLAH ZAMILI"
+    },
+    {
+      "contractor_name": "ANCHOR",
+      "employee_id": "51951",
+      "display_name": "ALIF ABI HANIF"
+    },
+    {
+      "contractor_name": "ANCHOR",
+      "employee_id": "51951",
+      "display_name": "ANDRE AGASI"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50071",
+      "display_name": "DEDIH S"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50072",
+      "display_name": "ASEP RUSMANA"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50074",
+      "display_name": "AGUNG PRASETYA"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50073",
+      "display_name": "HARIS CRISTIAN"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50076",
+      "display_name": "AULIA RAHMAN"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50077",
+      "display_name": "EDI JUNAEDI"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50078",
+      "display_name": "IWAN HERMAWAN"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50079",
+      "display_name": "YANDI"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50075",
+      "display_name": "MUHAMMAD ARIEF MAULUDY"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "50080",
+      "display_name": "MATSANDI"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "51521",
+      "display_name": "TARDI"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "51522",
+      "display_name": "REZA MUFRIZAL"
+    },
+    {
+      "contractor_name": "APM",
+      "employee_id": "51523",
+      "display_name": "RIDHO FADHILLAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50081",
+      "display_name": "AMIR HAMZAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50082",
+      "display_name": "ASEP SUMARNA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50083",
+      "display_name": "RULIE YANDI ADIETYA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50084",
+      "display_name": "MOCHAMAD SALMAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50085",
+      "display_name": "RIYAN ADE PUTRA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50086",
+      "display_name": "RINO PANGRESTU"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50087",
+      "display_name": "SUDARMA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50088",
+      "display_name": "MUHAMMAD RAVI DIAZ NUGRAHA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50089",
+      "display_name": "TARUNA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50090",
+      "display_name": "DANDIA PRADITA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50091",
+      "display_name": "ASEP NANANG"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50092",
+      "display_name": "DAFFA KARUNIA NURROHIM"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50093",
+      "display_name": "ADITYA FEBRIAN RULLYANA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50094",
+      "display_name": "FARHAN GIBRAN M"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50095",
+      "display_name": "AGUNG TRIJAKSONO"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50096",
+      "display_name": "FAUZAN SETIAWAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50097",
+      "display_name": "DANI HERMAWAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50098",
+      "display_name": "AHMAD SOHOLIHUL HADI"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50099",
+      "display_name": "NANDA SETIAWAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50100",
+      "display_name": "FIRMASNYAH PUTRA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50101",
+      "display_name": "RIAN GUMELAR"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50102",
+      "display_name": "NAZWAN SAEFUL IRSYAD"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50103",
+      "display_name": "RAFLI ALFIANSYAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50104",
+      "display_name": "BUGIYANTO"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50105",
+      "display_name": "NURDIN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50106",
+      "display_name": "RIO ARDIANTO"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50107",
+      "display_name": "YANA MULYANA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50108",
+      "display_name": "GISNA DIKI NURSALAM"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50109",
+      "display_name": "DIK DIK MOCH MUNIR"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50110",
+      "display_name": "YUDHA MIFTAHUDIN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50111",
+      "display_name": "AKHMAD NUROFIK"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50112",
+      "display_name": "ASEP NANANG"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50113",
+      "display_name": "HAMMAN YUDA NUGRAHA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50114",
+      "display_name": "REFALDI RAMADHAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50115",
+      "display_name": "ACIM"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50116",
+      "display_name": "REGGI OKTA PRATAMA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50117",
+      "display_name": "GANDA SUDJANA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50118",
+      "display_name": "FARIS RIFKI H"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50119",
+      "display_name": "ADI AGUNG N"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50120",
+      "display_name": "WAWAN SETIAWAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50121",
+      "display_name": "ABDULLAH MAAJID PERMANA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50122",
+      "display_name": "AYI SULAEMAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50123",
+      "display_name": "TANTAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50124",
+      "display_name": "ADI NUGROHO"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50125",
+      "display_name": "DADAN HARYANA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50126",
+      "display_name": "ACEP SAEPUL ROHMAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50127",
+      "display_name": "JUJU JUMARA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50128",
+      "display_name": "NOVAL AZIS ALKARIM"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50129",
+      "display_name": "GUN GUN GUNAWAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "50130",
+      "display_name": "RIYANDO"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51291",
+      "display_name": "AGIL HIDAYAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51292",
+      "display_name": "ABAD BADRUDIN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51293",
+      "display_name": "HERRY RAMADHAN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51294",
+      "display_name": "ABDUR ROFIUDDIN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51295",
+      "display_name": "ABDUROCHIM"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51296",
+      "display_name": "ALFIANSYAH SAPUTRA IRWANTO"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51297",
+      "display_name": "AEP SAEPUDIN"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51298",
+      "display_name": "BISMAR AHMAD WAFIQ"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51299",
+      "display_name": "DICKY ANDRIANSYAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51300",
+      "display_name": "RISQI ARDIANSYAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51301",
+      "display_name": "MUHAMMAD FIKRI PADLLULAH"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51302",
+      "display_name": "AHMAD NASRI"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51303",
+      "display_name": "MUHAMAD FAQIH RAMDANI"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51304",
+      "display_name": "ILHAM KURNIA SHANDI"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51305",
+      "display_name": "SUWANDA"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51306",
+      "display_name": "AZRIEL MUHAMMAD KHILALBY"
+    },
+    {
+      "contractor_name": "ARYA JAYA",
+      "employee_id": "51307",
+      "display_name": "RYU ARRIVAL MAIHAQI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50131",
+      "display_name": "YADI SUPRIADI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50132",
+      "display_name": "YACUB R D TANEO"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50133",
+      "display_name": "SANDY MUHAMAD IKHSAN RIAWAN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50134",
+      "display_name": "AGUS KOSWARA"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50135",
+      "display_name": "ASEP MULYADI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50136",
+      "display_name": "IRJA JAJULI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50137",
+      "display_name": "BAGUS ARMANYTO"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50138",
+      "display_name": "DENIH"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50139",
+      "display_name": "HARIS SETIAWAN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50140",
+      "display_name": "IRMAN SUPRIATNA"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50141",
+      "display_name": "FAHMI SAEPULOH"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50142",
+      "display_name": "MULYANA"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50143",
+      "display_name": "MAMAT"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50144",
+      "display_name": "TEGUH TRIANA"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50145",
+      "display_name": "ILHAN MANSIZ"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50146",
+      "display_name": "ARIEL LINGGA AGUSTIAN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50147",
+      "display_name": "HENDRA MULYADI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50148",
+      "display_name": "HARLY WENDITYAWARMAN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50149",
+      "display_name": "RIZKI RIVAL"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "50150",
+      "display_name": "SUGIH TRI OKTAPIAN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51401",
+      "display_name": "YANTI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51402",
+      "display_name": "ASEP DEDI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51403",
+      "display_name": "DENDI"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51404",
+      "display_name": "YUSUF"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51405",
+      "display_name": "ASEP SETIANA"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51406",
+      "display_name": "ENDIN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51407",
+      "display_name": "ANDI ROSDIANA"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51408",
+      "display_name": "RONI SAPARUDIN"
+    },
+    {
+      "contractor_name": "ASCON MULTI PRATAMA",
+      "employee_id": "51409",
+      "display_name": "ANGGA HENDRA HERMAWAN"
+    },
+    {
+      "contractor_name": "AUTONIC PACK",
+      "employee_id": "51581",
+      "display_name": "M ASNAWI ROMDONI"
+    },
+    {
+      "contractor_name": "AUTONIC PACK",
+      "employee_id": "51582",
+      "display_name": "SETYO"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50151",
+      "display_name": "SUTENDI"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50152",
+      "display_name": "TARJU HAMBALI"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50153",
+      "display_name": "MUKSINUN"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50154",
+      "display_name": "UJANG YAYAN"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50155",
+      "display_name": "RODIANA"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50156",
+      "display_name": "AYI ROHANA"
+    },
+    {
+      "contractor_name": "BBS",
+      "employee_id": "50157",
+      "display_name": "DEDE RUSMANA"
+    },
+    {
+      "contractor_name": "BISMA",
+      "employee_id": "50161",
+      "display_name": "FERY APRILYOGIA"
+    },
+    {
+      "contractor_name": "BISMA",
+      "employee_id": "50162",
+      "display_name": "TENDI SUDRAJAT"
+    },
+    {
+      "contractor_name": "BISMA",
+      "employee_id": "50163",
+      "display_name": "SAMSUDI SISWANI"
+    },
+    {
+      "contractor_name": "BISMA",
+      "employee_id": "50164",
+      "display_name": "IWAN HERMAWAN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50171",
+      "display_name": "YUDI RIYANDI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50172",
+      "display_name": "RAHMAT HIDAYAT"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50173",
+      "display_name": "SUHENDAR"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50174",
+      "display_name": "CUCU SOLIHIN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50175",
+      "display_name": "M. SUDIANSAH"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50176",
+      "display_name": "DIKRI RAHMAN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50177",
+      "display_name": "AHMAD HADI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50178",
+      "display_name": "AGUS AMINUDIN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50179",
+      "display_name": "DONI RAMDANI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50180",
+      "display_name": "SYARIF HIDAYAT"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50181",
+      "display_name": "ALI MUKTI FIRDAUS"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50182",
+      "display_name": "AMID SUPARDI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50183",
+      "display_name": "HERMAWAN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50184",
+      "display_name": "REKSA ARJUNI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50185",
+      "display_name": "APANG"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50186",
+      "display_name": "HUNAFA NAFILA"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50187",
+      "display_name": "YUDI TAYUDIN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50188",
+      "display_name": "ALI RIYADIN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50189",
+      "display_name": "SYAHRONI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50190",
+      "display_name": "RUHIAT"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50191",
+      "display_name": "AGUS MOHAMAD. H"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50192",
+      "display_name": "ASEP KOMARUDIN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50193",
+      "display_name": "AJA SUHARJA"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50194",
+      "display_name": "KURNIAWAN"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50195",
+      "display_name": "YAYA SUNARYA"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50196",
+      "display_name": "DODI SUPROADI"
+    },
+    {
+      "contractor_name": "BONDOR",
+      "employee_id": "50197",
+      "display_name": "TANSYAH"
+    },
+    {
+      "contractor_name": "BUHLER",
+      "employee_id": "51481",
+      "display_name": "M. HANIF"
+    },
+    {
+      "contractor_name": "CIPTA NIAGA GAS",
+      "employee_id": "51591",
+      "display_name": "ABDUL BASIR"
+    },
+    {
+      "contractor_name": "CIPTA NIAGA GAS",
+      "employee_id": "51592",
+      "display_name": "DAVIT AFRIANDI"
+    },
+    {
+      "contractor_name": "CIPTA NIAGA GAS",
+      "employee_id": "51593",
+      "display_name": "DEDE SAMSUDIN"
+    },
+    {
+      "contractor_name": "CIPTA NIAGA GAS",
+      "employee_id": "51594",
+      "display_name": "ANDRIAN ERLANGGA"
+    },
+    {
+      "contractor_name": "CIPTA NIAGA GAS",
+      "employee_id": "51595",
+      "display_name": "MOCHAMAD RANDI"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50001",
+      "display_name": "FAJAR INSAN JAYA"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50002",
+      "display_name": "MUHAMAD RIZKY NOVAHADIAN"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50003",
+      "display_name": "ASEP KUSWARA"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50004",
+      "display_name": "WAWAN SUTRISWAN"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50005",
+      "display_name": "YOCKY JUNIARSYAH"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50006",
+      "display_name": "DENI ANGGRAENI"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50007",
+      "display_name": "TJAHYA KRESMADY"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50008",
+      "display_name": "ASEP SUHERMAN"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50009",
+      "display_name": "HARIS PERMADI"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50010",
+      "display_name": "SUPARJO"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50011",
+      "display_name": "MEGI MUKLAS"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50012",
+      "display_name": "DADANG"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50013",
+      "display_name": "HARI RAMDHANI"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50014",
+      "display_name": "SAKIJO"
+    },
+    {
+      "contractor_name": "CHIWA INDONESIA",
+      "employee_id": "50015",
+      "display_name": "SAHMA MULYANA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50201",
+      "display_name": "HERU SANTOSO"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50202",
+      "display_name": "YAHYA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50203",
+      "display_name": "AKMAL RIZKULOH"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50204",
+      "display_name": "EDI VERI SETIAWAN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50205",
+      "display_name": "ALI HASBI ASIDIK"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50206",
+      "display_name": "LAILA NURAFIANTY KUSUMAH"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50207",
+      "display_name": "R MULYANA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50208",
+      "display_name": "DEDEN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50209",
+      "display_name": "IWAN DARMAWAN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50210",
+      "display_name": "KUSTIANA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50211",
+      "display_name": "RIKI  RUSIKA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50212",
+      "display_name": "HARYADI"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50213",
+      "display_name": "SURIP W"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50214",
+      "display_name": "ENDIN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50215",
+      "display_name": "YAYAT"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50216",
+      "display_name": "ANDIKA JULIANTO"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50217",
+      "display_name": "RIZA ALFIANDANI"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50218",
+      "display_name": "ILYAS"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50219",
+      "display_name": "OPAN GUNAWAN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50220",
+      "display_name": "RUSNAWAN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50221",
+      "display_name": "ASEP ABDURAHMAN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50222",
+      "display_name": "HENDRA HERYANA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50223",
+      "display_name": "DIDI ROHAENDI"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50224",
+      "display_name": "ISUR WIDURA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50225",
+      "display_name": "MUHAMMAD RIZKY F"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50226",
+      "display_name": "KOKOM KUSMAWAN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50227",
+      "display_name": "MUHAMMAD AZIZ"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50228",
+      "display_name": "MUSLIKHUN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50229",
+      "display_name": "NANDANG PERMANA"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50230",
+      "display_name": "MAULANA YUSUF"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50231",
+      "display_name": "DEDI"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50232",
+      "display_name": "IKMAL NAZMUL QOLBI"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50233",
+      "display_name": "DANI HAMDANI"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50234",
+      "display_name": "FARHAN MAULUDIN"
+    },
+    {
+      "contractor_name": "CKT",
+      "employee_id": "50235",
+      "display_name": "WARYOTO"
+    },
+    {
+      "contractor_name": "COMPUGRAF",
+      "employee_id": "51511",
+      "display_name": "DIYO FINDO"
+    },
+    {
+      "contractor_name": "COMPUGRAF",
+      "employee_id": "51512",
+      "display_name": "YAYAN SUPRIYANTO"
+    },
+    {
+      "contractor_name": "COMPUGRAF",
+      "employee_id": "51513",
+      "display_name": "ISMAN WAHYU NURAENI"
+    },
+    {
+      "contractor_name": "COMPUGRAF",
+      "employee_id": "51514",
+      "display_name": "DIK DIK RAMDANI"
+    },
+    {
+      "contractor_name": "CRYSTAL",
+      "employee_id": "50241",
+      "display_name": "DICKY CANDRA"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50252",
+      "display_name": "RIKI SOPIAN"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50253",
+      "display_name": "PARMADI"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50254",
+      "display_name": "AGUS RIYAL UTAMA"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50261",
+      "display_name": "ANDI SETIAWAN"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50262",
+      "display_name": "ASEP SAEPULOH"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50263",
+      "display_name": "DADY ROMANSYAH"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50264",
+      "display_name": "RUSDI"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50265",
+      "display_name": "SAHERI SUGIANTO"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50266",
+      "display_name": "UTENG MAULANA AKBARI"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50267",
+      "display_name": "WAHYUDIN"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50268",
+      "display_name": "ACAM WIJAYA"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50269",
+      "display_name": "PARID HIDAYATATULOH"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50255",
+      "display_name": "ARIF HIDAYAT"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50256",
+      "display_name": "IYAN SOPIAN"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50257",
+      "display_name": "ENDANG"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50258",
+      "display_name": "WAWAN HERMAWAN"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50259",
+      "display_name": "WULAN CHANDRA"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50260",
+      "display_name": "RUSIAN"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50251",
+      "display_name": "MULYADI"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "50270",
+      "display_name": "UJANG SUPENDI"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51641",
+      "display_name": "SUPRIATNO"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51642",
+      "display_name": "M SAHRIL"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51643",
+      "display_name": "DENI SAPUTRA"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51644",
+      "display_name": "AJO"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51645",
+      "display_name": "ALI"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51646",
+      "display_name": "ASEP KOSWARA"
+    },
+    {
+      "contractor_name": "CSM",
+      "employee_id": "51647",
+      "display_name": "ARYA DINATA"
+    },
+    {
+      "contractor_name": "DELTA INST",
+      "employee_id": "50271",
+      "display_name": "TAUFIK ISMAIL"
+    },
+    {
+      "contractor_name": "DELTA INST",
+      "employee_id": "50272",
+      "display_name": "ADITTIA MUHERAM SE"
+    },
+    {
+      "contractor_name": "DELTA INST",
+      "employee_id": "50273",
+      "display_name": "AHMAD AZIZ ABDILLAH"
+    },
+    {
+      "contractor_name": "DELTA INST",
+      "employee_id": "50274",
+      "display_name": "YUYUN YUNIADIN"
+    },
+    {
+      "contractor_name": "DELTA INST",
+      "employee_id": "50275",
+      "display_name": "AGUNG NUGRAHA"
+    },
+    {
+      "contractor_name": "DOMINO PRINTING",
+      "employee_id": "51631",
+      "display_name": "RIKI S M"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50281",
+      "display_name": "YADI SETIADI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50282",
+      "display_name": "SUNARYA DIPRAJA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50283",
+      "display_name": "YEPIN FIRDAUS"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50284",
+      "display_name": "FIKI MUHAMAD SANI FIRDAUS"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50285",
+      "display_name": "YAYAN ADRIYAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50286",
+      "display_name": "ADE KOSWARA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50287",
+      "display_name": "TOMI SETIAWAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50288",
+      "display_name": "JARKASI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50289",
+      "display_name": "DWI SETIAWAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50290",
+      "display_name": "ELLAN HARDIANSYAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50291",
+      "display_name": "FAJAR SIDIQ"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50292",
+      "display_name": "M. RIZAL"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50293",
+      "display_name": "IMAN MUHARDIMAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50294",
+      "display_name": "MUSLIH SOLIHIN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50295",
+      "display_name": "MUHAMAD FAIZAL ARSI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50296",
+      "display_name": "NUR CAHYONO H"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50297",
+      "display_name": "HERU GUSTIRA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50298",
+      "display_name": "DARUL IKBAL RAMADHAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50299",
+      "display_name": "DIKA NURDIANSYAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50300",
+      "display_name": "ZUMAR PURSYAWAL FAJRIADI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50301",
+      "display_name": "HELMI ACHMAD GINANJAR"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50302",
+      "display_name": "AJAT SUDRAJAT"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50303",
+      "display_name": "ADIK PERMANA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50304",
+      "display_name": "ADEN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50305",
+      "display_name": "MUHAMMAD DWI SAPTONO"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50306",
+      "display_name": "FIRMAN SAHRONI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50310",
+      "display_name": "HANDANI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50311",
+      "display_name": "ADE HERMAWAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50307",
+      "display_name": "TEDI GUNAWAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50308",
+      "display_name": "UJANG YANDI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50309",
+      "display_name": "YUDI PRIHATIN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50312",
+      "display_name": "ALDI ARDIANSAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50313",
+      "display_name": "PIKRI HAILI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50314",
+      "display_name": "SYARIF HIDAYAT"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50315",
+      "display_name": "RIZKI HERMANSYAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50316",
+      "display_name": "SOVIAN JULIANSYAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50317",
+      "display_name": "DADANG RUSMANA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50318",
+      "display_name": "DENI HERDIANTO"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50319",
+      "display_name": "M LUTFHY FAHRULLA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "50320",
+      "display_name": "PREDI PERDIAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51551",
+      "display_name": "GHIFARI NUR YUSUF"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51552",
+      "display_name": "PUTRA WIJAYA"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51553",
+      "display_name": "IRFAN MUHAMAD FIKRI"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51554",
+      "display_name": "ABI RENDI SULAEMAN"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51555",
+      "display_name": "MUHAMAD RANGGA RIDWANSYAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51556",
+      "display_name": "NABIL AULIA ALAMSYAH"
+    },
+    {
+      "contractor_name": "EDRA",
+      "employee_id": "51557",
+      "display_name": "RAGIL FADILA AKBAR"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50321",
+      "display_name": "EDDY APRYADI"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50322",
+      "display_name": "JEJEN SOPIAN"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50323",
+      "display_name": "RYAN AZHARY"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50324",
+      "display_name": "SUWANDI"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50325",
+      "display_name": "JATNIKA"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50326",
+      "display_name": "ARIF HUDAYA"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50327",
+      "display_name": "AZHAR RAMDANI"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50328",
+      "display_name": "ACENG WAWAN T"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50329",
+      "display_name": "HAMZAH MUHAMMAD HAFIDZ"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50330",
+      "display_name": "ASEP S. MUSTOPA"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50331",
+      "display_name": "ERWIN SUHERMAN"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50332",
+      "display_name": "EKO HENDRIAWAN"
+    },
+    {
+      "contractor_name": "EUROASIA TEKNIK",
+      "employee_id": "50333",
+      "display_name": "ASEP DEDI USMAN"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50341",
+      "display_name": "RATNO WIJAYA"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50342",
+      "display_name": "TEDI SETIADI"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50343",
+      "display_name": "DENI ANDRIYAN"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50344",
+      "display_name": "DHIO ADITYANANTO"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50345",
+      "display_name": "GUNADI PRABOWO"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50346",
+      "display_name": "SUKARDI"
+    },
+    {
+      "contractor_name": "EURO TRUCKS",
+      "employee_id": "50347",
+      "display_name": "KORNELIUS BAMBANG ADI"
+    },
+    {
+      "contractor_name": "FASINDO",
+      "employee_id": "50362",
+      "display_name": "MUHAMAD FARIZ MUFIED"
+    },
+    {
+      "contractor_name": "FASINDO",
+      "employee_id": "50363",
+      "display_name": "MUHAMAD FAISAL MISBAH"
+    },
+    {
+      "contractor_name": "FASINDO",
+      "employee_id": "50361",
+      "display_name": "SUKARNO"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51421",
+      "display_name": "DUDU DURAHMAN"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51422",
+      "display_name": "AHMAD WAHYU"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51423",
+      "display_name": "ASEP DANI"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51424",
+      "display_name": "DIDIK RAHMAT RIYADI"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51425",
+      "display_name": "EDI KARTONO"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51426",
+      "display_name": "ERDI GUNARDI"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51427",
+      "display_name": "FAHMI FERDIANSYAH"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51428",
+      "display_name": "MUHAMAD ABDUL WAHID"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51429",
+      "display_name": "DICKY FATAHILLAH S"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51430",
+      "display_name": "LATIFUDIN"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51431",
+      "display_name": "SAIFUL BAHRI"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51432",
+      "display_name": "SALIM"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51433",
+      "display_name": "M. ARWIN ARIEF"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51434",
+      "display_name": "TATANG SUDRAJAT"
+    },
+    {
+      "contractor_name": "FLEX LINK",
+      "employee_id": "51435",
+      "display_name": "SULISTIO"
+    },
+    {
+      "contractor_name": "FORBES MARSHALL INDONESIA",
+      "employee_id": "51861",
+      "display_name": "BAMBANG HARYO PRADITYA"
+    },
+    {
+      "contractor_name": "FORBES MARSHALL INDONESIA",
+      "employee_id": "51862",
+      "display_name": "SHAFAQ MUSADDIK"
+    },
+    {
+      "contractor_name": "FORBO",
+      "employee_id": "50983",
+      "display_name": "DERI"
+    },
+    {
+      "contractor_name": "FORBO",
+      "employee_id": "50981",
+      "display_name": "DAYUN"
+    },
+    {
+      "contractor_name": "FORBO",
+      "employee_id": "50982",
+      "display_name": "SANDI PRABOWO"
+    },
+    {
+      "contractor_name": "GARUDA JAYA",
+      "employee_id": "51451",
+      "display_name": "MASKURI"
+    },
+    {
+      "contractor_name": "GARUDA JAYA",
+      "employee_id": "51452",
+      "display_name": "RIYANTO"
+    },
+    {
+      "contractor_name": "GARUDA JAYA",
+      "employee_id": "51453",
+      "display_name": "SLAMET"
+    },
+    {
+      "contractor_name": "GARUDA JAYA",
+      "employee_id": "51454",
+      "display_name": "AGUS PRAMONO"
+    },
+    {
+      "contractor_name": "GIN",
+      "employee_id": "51921",
+      "display_name": "ARFANNY DARREN ANDRIAN"
+    },
+    {
+      "contractor_name": "GIN",
+      "employee_id": "51922",
+      "display_name": "DADANG SUHERLAN"
+    },
+    {
+      "contractor_name": "GIN",
+      "employee_id": "51923",
+      "display_name": "DIKI RAMDAN"
+    },
+    {
+      "contractor_name": "GIN",
+      "employee_id": "51924",
+      "display_name": "MUHAMMAD AZIS SAIFULLOH S"
+    },
+    {
+      "contractor_name": "GIN",
+      "employee_id": "51925",
+      "display_name": "ALFINA DWI NUR’AINI"
+    },
+    {
+      "contractor_name": "GIN",
+      "employee_id": "51926",
+      "display_name": "ENENG ISMATUL MUHIBAH"
+    },
+    {
+      "contractor_name": "GLOBAL TRI MANDIRI",
+      "employee_id": "50374",
+      "display_name": "DENNY IRAWAN"
+    },
+    {
+      "contractor_name": "GLOBAL TRI MANDIRI",
+      "employee_id": "50373",
+      "display_name": "AJANG TENI RINAWAN"
+    },
+    {
+      "contractor_name": "GLOBAL TRI MANDIRI",
+      "employee_id": "50372",
+      "display_name": "ADILFA ARJUN F A"
+    },
+    {
+      "contractor_name": "GLOBAL TRI MANDIRI",
+      "employee_id": "50371",
+      "display_name": "BERLIANA PRADHELLA"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50381",
+      "display_name": "ARBAI"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50382",
+      "display_name": "ADI SETIANTO"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50383",
+      "display_name": "MUHAMAD ANWAR"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50384",
+      "display_name": "MUHAMMAD RAFI NUGROHO"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50385",
+      "display_name": "RUWANTO"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50386",
+      "display_name": "ZIA URRACHMAN MHD IQBAL"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50387",
+      "display_name": "SATIA ANUGRAH"
+    },
+    {
+      "contractor_name": "GWS",
+      "employee_id": "50388",
+      "display_name": "HARTONO"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50393",
+      "display_name": "MUJIONO"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50395",
+      "display_name": "ERWIN RACHMAN"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50392",
+      "display_name": "NANANG SUHENDAR"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50391",
+      "display_name": "STEEVE DIA P.E.H"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50394",
+      "display_name": "ANSELMA ANITASIH K"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50396",
+      "display_name": "ALFIANTO ROMANDA PUTRA"
+    },
+    {
+      "contractor_name": "HERMON PANCAKARSA LIBRATAMA",
+      "employee_id": "50397",
+      "display_name": "RUDY HERMAWAN SETYO YULIYANTO"
+    },
+    {
+      "contractor_name": "INDO KOMPRESIGMA",
+      "employee_id": "50413",
+      "display_name": "DIAR NUGRAHA"
+    },
+    {
+      "contractor_name": "INDO KOMPRESIGMA",
+      "employee_id": "50412",
+      "display_name": "DADANG SUDIANA"
+    },
+    {
+      "contractor_name": "INDO KOMPRESIGMA",
+      "employee_id": "50411",
+      "display_name": "MOHAMAD ILYAS"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51371",
+      "display_name": "RIDA ARIF RAHMAN"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51372",
+      "display_name": "DWIKI TRESNA ABDULLAH"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51373",
+      "display_name": "CANDRA NUGRAHA"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51374",
+      "display_name": "TAUFIK HIDAYAT"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51375",
+      "display_name": "FIQRI RAMADHAN"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51376",
+      "display_name": "PANDYA ATHA NARINDRA"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51377",
+      "display_name": "TRIYONO"
+    },
+    {
+      "contractor_name": "INDOTECH",
+      "employee_id": "51378",
+      "display_name": "THEO ZEFANYA EBENEZER"
+    },
+    {
+      "contractor_name": "INTERMARKET",
+      "employee_id": "50423",
+      "display_name": "ANO"
+    },
+    {
+      "contractor_name": "INTERMARKET",
+      "employee_id": "50422",
+      "display_name": "MARJI"
+    },
+    {
+      "contractor_name": "INTERMARKET",
+      "employee_id": "50421",
+      "display_name": "REGI SETIAWAM"
+    },
+    {
+      "contractor_name": "INTERMARKET",
+      "employee_id": "50424",
+      "display_name": "HENDRA SUKMA"
+    },
+    {
+      "contractor_name": "INTI SARANA",
+      "employee_id": "51051",
+      "display_name": "ENANG SUHENDAR"
+    },
+    {
+      "contractor_name": "INTI SARANA",
+      "employee_id": "51052",
+      "display_name": "AHMAD MISBAH"
+    },
+    {
+      "contractor_name": "INTI SARANA",
+      "employee_id": "51053",
+      "display_name": "YOPI SOPIAN"
+    },
+    {
+      "contractor_name": "INTI SOLUSI INDUSTRI",
+      "employee_id": "50431",
+      "display_name": "MUHAMMAD FATCHUR RIZA"
+    },
+    {
+      "contractor_name": "INTI SOLUSI INDUSTRI",
+      "employee_id": "50432",
+      "display_name": "TRIYONO"
+    },
+    {
+      "contractor_name": "INTI SOLUSI INDUSTRI",
+      "employee_id": "50433",
+      "display_name": "MUHAMMAD SYAIFUL ANAM"
+    },
+    {
+      "contractor_name": "INTI SOLUSI INDUSTRI",
+      "employee_id": "50434",
+      "display_name": "DENDEN TAUFIK ARI H. K"
+    },
+    {
+      "contractor_name": "INTI SURYA",
+      "employee_id": "51571",
+      "display_name": "YUDI NURDIANSYAH S"
+    },
+    {
+      "contractor_name": "INTI SURYA",
+      "employee_id": "51572",
+      "display_name": "HERY GUNAWAN"
+    },
+    {
+      "contractor_name": "INTI SURYA",
+      "employee_id": "51573",
+      "display_name": "ERIK AHMAD SOFYAN"
+    },
+    {
+      "contractor_name": "INTI SURYA",
+      "employee_id": "51574",
+      "display_name": "ARIF HIDAYAT"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51491",
+      "display_name": "CICAL INDRA HERMAWAN"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51492",
+      "display_name": "M. FAUZI DWI HADI SAPUTRA"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51493",
+      "display_name": "IHWAN DWI WICAKSONO"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51494",
+      "display_name": "MUHAMAD NINDYA PRAWIRA"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51495",
+      "display_name": "ALFONSUS L DICAPRIO"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51496",
+      "display_name": "DEVID SUWANTO"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51497",
+      "display_name": "GINANJAR BANU AJI"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51498",
+      "display_name": "STANISLAUS AMADEUS DEBUSSY P"
+    },
+    {
+      "contractor_name": "ISHIDA",
+      "employee_id": "51499",
+      "display_name": "ZWINGLI HILKIA BATUBARA"
+    },
+    {
+      "contractor_name": "ITA RAHAYU",
+      "employee_id": "50443",
+      "display_name": "ACMAD SARINO"
+    },
+    {
+      "contractor_name": "ITA RAHAYU",
+      "employee_id": "50441",
+      "display_name": "KIKY MOEHAMAD RIFKY"
+    },
+    {
+      "contractor_name": "ITA RAHAYU",
+      "employee_id": "50442",
+      "display_name": "DEDI SUPRIATNA"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50454",
+      "display_name": "MICHAEL CLADIUS POLTAK PINTU BARU"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50455",
+      "display_name": "GREGORIUS EDWARD"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50453",
+      "display_name": "VICTOR YOSAFAT"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50452",
+      "display_name": "KEVYN VICY"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50451",
+      "display_name": "FERRY PRABOWO"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50456",
+      "display_name": "HERI HERDIANSYAH"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50457",
+      "display_name": "FANDY BATISTUTA"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50458",
+      "display_name": "YOHANES SATRIO BHANU AJI"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50459",
+      "display_name": "BENIH RAHMAT"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50460",
+      "display_name": "MOCH AGNI NUR YUSUF"
+    },
+    {
+      "contractor_name": "KADESH VA",
+      "employee_id": "50461",
+      "display_name": "ALVIN ADITIA"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50475",
+      "display_name": "MAULANA YUSUP"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50473",
+      "display_name": "INDRA PRASETIA"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50474",
+      "display_name": "DADANG HIDAYAT"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50476",
+      "display_name": "MAMAN BIN SAEPUDIN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50472",
+      "display_name": "WAHYU SUWADANA"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50471",
+      "display_name": "YUDITYA ADHYATMA BUDIMAN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50477",
+      "display_name": "INDRA HERMAWAN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50478",
+      "display_name": "IRFAN NURDIANSYAH"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50479",
+      "display_name": "PENDI"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "50480",
+      "display_name": "AGUS SETYAWAN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51531",
+      "display_name": "ANDI NOVIADI"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51532",
+      "display_name": "MARIO EPRATA"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51533",
+      "display_name": "MIMID"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51534",
+      "display_name": "ARJUN ADHYTIA IRAWAN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51535",
+      "display_name": "IRWAN GUNAWAN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51536",
+      "display_name": "JUJUN"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51537",
+      "display_name": "VERGA RIZKI FAHREZI"
+    },
+    {
+      "contractor_name": "LARAS CIPTA",
+      "employee_id": "51538",
+      "display_name": "MUHAMMAD HAGI"
+    },
+    {
+      "contractor_name": "LINESIA ADORA LESTARI",
+      "employee_id": "50482",
+      "display_name": "IDHAN SATRIA P"
+    },
+    {
+      "contractor_name": "LINESIA ADORA LESTARI",
+      "employee_id": "50484",
+      "display_name": "TANU NUGRAHA"
+    },
+    {
+      "contractor_name": "LINESIA ADORA LESTARI",
+      "employee_id": "50483",
+      "display_name": "EKKY PRABOWO"
+    },
+    {
+      "contractor_name": "LINESIA ADORA LESTARI",
+      "employee_id": "50481",
+      "display_name": "MASTER RIDHO"
+    },
+    {
+      "contractor_name": "LINESIA ADORA LESTARI",
+      "employee_id": "50486",
+      "display_name": "BIMA ADITYA VALENTINO"
+    },
+    {
+      "contractor_name": "LINESIA ADORA LESTARI",
+      "employee_id": "50485",
+      "display_name": "LEKAT PAWUNTUN"
+    },
+    {
+      "contractor_name": "LINTAS ARTA",
+      "employee_id": "50993",
+      "display_name": "BUBUY"
+    },
+    {
+      "contractor_name": "LINTAS ARTA",
+      "employee_id": "50992",
+      "display_name": "ROS'ID"
+    },
+    {
+      "contractor_name": "LINTAS ARTA",
+      "employee_id": "50991",
+      "display_name": "HELMI ANISA OKIANTO"
+    },
+    {
+      "contractor_name": "LESTARI JAYA PERKASA AGUNG",
+      "employee_id": "51941",
+      "display_name": "ALDI FANRI"
+    },
+    {
+      "contractor_name": "LESTARI JAYA PERKASA AGUNG",
+      "employee_id": "51942",
+      "display_name": "MA'RUP"
+    },
+    {
+      "contractor_name": "LESTARI JAYA PERKASA AGUNG",
+      "employee_id": "51943",
+      "display_name": "ANDRI SUHARA"
+    },
+    {
+      "contractor_name": "LESTARI JAYA PERKASA AGUNG",
+      "employee_id": "51944",
+      "display_name": "SALIM"
+    },
+    {
+      "contractor_name": "LUWES SOLUSI SPASIAL",
+      "employee_id": "51991",
+      "display_name": "ARDHIKA SATYA PRAMESWARA"
+    },
+    {
+      "contractor_name": "LUWES SOLUSI SPASIAL",
+      "employee_id": "51992",
+      "display_name": "IAN SHOFWAN N"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50521",
+      "display_name": "ADI MIRWAN AGUSTIAN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50522",
+      "display_name": "BUDI"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50523",
+      "display_name": "LILI. MBP"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50524",
+      "display_name": "AA SUPRIATNA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50525",
+      "display_name": "M. ABDUL YUNUS"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50526",
+      "display_name": "RIKI SURYADI"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50527",
+      "display_name": "CUCU RUSMAWAN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50528",
+      "display_name": "WAHYUDI"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50529",
+      "display_name": "M PAISAL PERMANA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50530",
+      "display_name": "IPIN S"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50531",
+      "display_name": "ACEP SOLIHIN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50532",
+      "display_name": "DODI"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50533",
+      "display_name": "DADANG S"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50534",
+      "display_name": "TATA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50535",
+      "display_name": "HENDRA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50536",
+      "display_name": "SANUSI DARMAWAN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50537",
+      "display_name": "ENJANG"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50538",
+      "display_name": "DADAN FRIASTRIA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50539",
+      "display_name": "RONI HANDAYANI"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50540",
+      "display_name": "MARTIN MULYANA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50541",
+      "display_name": "RUHIAT"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50542",
+      "display_name": "TOTO ABDUL FATAH"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50543",
+      "display_name": "UJANG ROHENDI"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50544",
+      "display_name": "ROHMAT ROHIMAT"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50545",
+      "display_name": "MISNADIN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50546",
+      "display_name": "MUHAMAD RIZAL"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50547",
+      "display_name": "HARRY HARUN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50548",
+      "display_name": "DUDUNG DURAHMAN"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50549",
+      "display_name": "IRSAN PERMANA"
+    },
+    {
+      "contractor_name": "MBP",
+      "employee_id": "50550",
+      "display_name": "KOSWARA"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51601",
+      "display_name": "ARIENDY ADAM R"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51602",
+      "display_name": "MUHAMAD ALI NURDIN"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51603",
+      "display_name": "DANESWARA FILLAH ALBANI"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51604",
+      "display_name": "SYARIFUDIN"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51605",
+      "display_name": "AGUS ARIYANTO"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51606",
+      "display_name": "RENDI BUDIMAN"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51607",
+      "display_name": "KHOIRUL ANWAR"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51608",
+      "display_name": "YASIM ABADA"
+    },
+    {
+      "contractor_name": "METROPOLITAN BAYU TAMA",
+      "employee_id": "51609",
+      "display_name": "MIFTAKHUL ROZIKIN"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50491",
+      "display_name": "AGUS YADI MULYANA"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50492",
+      "display_name": "ANTON"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50493",
+      "display_name": "DEDEN HERMAWAN"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50494",
+      "display_name": "VONNI FERYANTO / YONI"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50495",
+      "display_name": "WAWAN SETIAWAN"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50496",
+      "display_name": "TRIYONO"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50497",
+      "display_name": "UJANG SUPARMAN"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50498",
+      "display_name": "M. RIZKYAWAN ANANDA"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50499",
+      "display_name": "EPPA RUSHANDA"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50500",
+      "display_name": "DHANI SETIAWAN"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50501",
+      "display_name": "MALDIANSYAH"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50502",
+      "display_name": "DHIMAS DAVID R"
+    },
+    {
+      "contractor_name": "MMI",
+      "employee_id": "50503",
+      "display_name": "LAUREN AULIANT ROSARIO"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51971",
+      "display_name": "ADE YUSUF"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51972",
+      "display_name": "AIDA NUR SAADAH"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51973",
+      "display_name": "MUGI PURWADA HIDAYATNA"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51974",
+      "display_name": "MUHAMMAD AVRALDI TRAMA"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51975",
+      "display_name": "NAUFAL RAKA FIRMANSYAH"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51976",
+      "display_name": "SUFRIATNA"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51977",
+      "display_name": "ISRUL EFENDI"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51978",
+      "display_name": "LUTFI DESPON"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51979",
+      "display_name": "MURSIDI"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51980",
+      "display_name": "HETRI HARIYANTO"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51981",
+      "display_name": "UDIN JAENUDIN"
+    },
+    {
+      "contractor_name": "MURIFA SEJAHTERA",
+      "employee_id": "51982",
+      "display_name": "SUGENG"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50561",
+      "display_name": "HENDI SUHERMAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50562",
+      "display_name": "MUHAMMAD IKHSAN YOSA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50563",
+      "display_name": "GUGUN GUNAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50564",
+      "display_name": "MUHAMAD RAMADAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50565",
+      "display_name": "AJANG SUDIRMAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50566",
+      "display_name": "ALDI MULYANA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50567",
+      "display_name": "WAWAN HERMAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50568",
+      "display_name": "MUHAMAD KURSANI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50569",
+      "display_name": "WARMAN NURALIM"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50570",
+      "display_name": "DIN DIN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50571",
+      "display_name": "GILANG REYNALDI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50572",
+      "display_name": "MUHAMAD DENI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50573",
+      "display_name": "RAHMAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50574",
+      "display_name": "RAMDHANI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50575",
+      "display_name": "AMIR SYARIPUDIN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50576",
+      "display_name": "HENDRA SUHERI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50577",
+      "display_name": "OKTOFANUS WILLIANDO"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50578",
+      "display_name": "ARYANTO"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50579",
+      "display_name": "ANGGA GINANJAR"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50580",
+      "display_name": "APEP KOSWARI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50581",
+      "display_name": "GREGI SEPTIAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50582",
+      "display_name": "REGY PRADANA G"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50583",
+      "display_name": "RANGGA TASHA AGUSTIAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50584",
+      "display_name": "RUDI FFIRMASNYAH"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50585",
+      "display_name": "RIFAL DAVA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50586",
+      "display_name": "UJANG A.N"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50587",
+      "display_name": "DIKI JULIAN DANI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50588",
+      "display_name": "RIDWAN SAEPUL RAHMAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50589",
+      "display_name": "SUARMA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50590",
+      "display_name": "ILYAS"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50591",
+      "display_name": "ONI GUNTARA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50592",
+      "display_name": "RONI RIAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50593",
+      "display_name": "DEDIH DERMAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50594",
+      "display_name": "EDY SUTARDI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50595",
+      "display_name": "RUSTANDI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50596",
+      "display_name": "ADITIYA MAULANA PUTRA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50597",
+      "display_name": "DEVA DELVANA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50598",
+      "display_name": "GUNAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50599",
+      "display_name": "EDI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50600",
+      "display_name": "HERI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50601",
+      "display_name": "RIZKY DIKHA PERMANA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50602",
+      "display_name": "ANRI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50608",
+      "display_name": "YUSUP HERMAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50609",
+      "display_name": "ASEP KOMARA"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51731",
+      "display_name": "MUHAMMAD RIDWAN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51732",
+      "display_name": "IRFAN FAIZAL"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51733",
+      "display_name": "ANWAR MUNAWAR"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51734",
+      "display_name": "ASEP SUHENDI"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51735",
+      "display_name": "RIZKI ANZALNA, G"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51736",
+      "display_name": "JENI SALIMUDIN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51737",
+      "display_name": "DIKI FIRMANSYAH"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51738",
+      "display_name": "ASEP RAMDANI"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51739",
+      "display_name": "LAUDRI ADRIANA FAUZI"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51740",
+      "display_name": "DENI RUSWANDI"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51741",
+      "display_name": "IWAN KURNIAWAN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51742",
+      "display_name": "GUSTIAR SETIA BUDI"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51743",
+      "display_name": "NANANG DARMAWAN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51744",
+      "display_name": "WAHYU JULIANSYAH"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51745",
+      "display_name": "DEVVI"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51746",
+      "display_name": "TAUFIK SAEFUR RAHMAN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51747",
+      "display_name": "ICHSAN RAMADHAN KARUNIAWAN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51748",
+      "display_name": "MAHLUDIN"
+    },
+    {
+      "contractor_name": "PHB",
+      "employee_id": "51749",
+      "display_name": "ABDUL AZIZ"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51381",
+      "display_name": "YOHAN SUPRIADI"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51382",
+      "display_name": "CHASBULLOH"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51383",
+      "display_name": "TATANG HIDAYAT"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51384",
+      "display_name": "SUMARDI"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51385",
+      "display_name": "DEDI SETIADI"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51386",
+      "display_name": "RENDI PRIYANTO"
+    },
+    {
+      "contractor_name": "PLANEET",
+      "employee_id": "51387",
+      "display_name": "MOHAMAD ROFIUL CHANAN"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50611",
+      "display_name": "SAMSUL RIZAL"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50615",
+      "display_name": "ASEP ZAENUDIN"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50612",
+      "display_name": "DENNY M S"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50616",
+      "display_name": "TIAN WAHYUDI"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50613",
+      "display_name": "Jajang"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50617",
+      "display_name": "LAKSANA ROHENDI"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50618",
+      "display_name": "NICKY ASRI"
+    },
+    {
+      "contractor_name": "PRINTECH",
+      "employee_id": "50619",
+      "display_name": "HAFIZ ARDIANSYAH"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50621",
+      "display_name": "DIAN RULIANA"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50622",
+      "display_name": "GHAZI AHMAD GHIFARI"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50623",
+      "display_name": "TENDI SONJAYA"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50624",
+      "display_name": "ANANDA FERDINAND REYNALDI"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50625",
+      "display_name": "ASEP ANDRELANI"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50626",
+      "display_name": "DADAN ROHIMAT"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50627",
+      "display_name": "NUROHIM"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50628",
+      "display_name": "RAHMAT SUMARGANDA"
+    },
+    {
+      "contractor_name": "PROSPER MEGA",
+      "employee_id": "50629",
+      "display_name": "RIKY APRIANDA"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50641",
+      "display_name": "kOSASIH"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50642",
+      "display_name": "MUKHLAS TRI"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50643",
+      "display_name": "ASEP KURNIAWAN"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50644",
+      "display_name": "DEDE KUSMANA"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50645",
+      "display_name": "DEDI NUR HANDOYO"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50646",
+      "display_name": "WAHYU NUR A"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50647",
+      "display_name": "IYEP TAJUDIN"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50648",
+      "display_name": "YUSUP PERMANA"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50649",
+      "display_name": "RICK CHRISTOPER"
+    },
+    {
+      "contractor_name": "PUMA MAKMUR",
+      "employee_id": "50650",
+      "display_name": "AGUNG WIDAYANA"
+    },
+    {
+      "contractor_name": "RAGIL JAYA",
+      "employee_id": "51621",
+      "display_name": "AHMAT SOBIRIN"
+    },
+    {
+      "contractor_name": "RAGIL JAYA",
+      "employee_id": "51622",
+      "display_name": "AAN WIDIYANTO"
+    },
+    {
+      "contractor_name": "RAGIL JAYA",
+      "employee_id": "51623",
+      "display_name": "ABDUL AZIS"
+    },
+    {
+      "contractor_name": "RAGIL JAYA",
+      "employee_id": "51624",
+      "display_name": "MIFTAKUL ROHMAD WALUYO"
+    },
+    {
+      "contractor_name": "REETHAU CLEAN ENERGY",
+      "employee_id": "51751",
+      "display_name": "BAMBANG SUPRAYOGI"
+    },
+    {
+      "contractor_name": "REETHAU CLEAN ENERGY",
+      "employee_id": "51752",
+      "display_name": "ADAM MUQIT RINALDI"
+    },
+    {
+      "contractor_name": "REETHAU CLEAN ENERGY",
+      "employee_id": "51753",
+      "display_name": "PEBY PRIANSYAH"
+    },
+    {
+      "contractor_name": "REETHAU CLEAN ENERGY",
+      "employee_id": "51754",
+      "display_name": "TRI ANGGANA"
+    },
+    {
+      "contractor_name": "RIECKERMAN",
+      "employee_id": "51391",
+      "display_name": "RIDHO IMAN SYAHPUTRA"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50661",
+      "display_name": "DONI ROMDONI"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50663",
+      "display_name": "GILANG DIO MALDINI"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50662",
+      "display_name": "ENGKUS K"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50664",
+      "display_name": "INDRA NUGRAHA"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50665",
+      "display_name": "IREIN RISDIANSYAH"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50666",
+      "display_name": "RUSDIANA SUJONO"
+    },
+    {
+      "contractor_name": "RENTOKIL",
+      "employee_id": "50667",
+      "display_name": "JAJANG"
+    },
+    {
+      "contractor_name": "RESTOMART / NAYATI",
+      "employee_id": "51471",
+      "display_name": "WOWO DIANSAH"
+    },
+    {
+      "contractor_name": "RESTOMART / NAYATI",
+      "employee_id": "51472",
+      "display_name": "HERI HERMANSYAH"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50671",
+      "display_name": "MULYONO"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50672",
+      "display_name": "DENI"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50673",
+      "display_name": "AEP SAEPUDIN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50674",
+      "display_name": "LILI. RHACINDO"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50675",
+      "display_name": "MOCH MUHTAR"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50676",
+      "display_name": "TATANG SUHERMAN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50677",
+      "display_name": "MUAZZIN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50678",
+      "display_name": "PEPEP KUSDIAWAN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50679",
+      "display_name": "HADIAN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50680",
+      "display_name": "AGUS ROHENDAR"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50681",
+      "display_name": "CUCU ROHMAT"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50682",
+      "display_name": "SUYONO"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50683",
+      "display_name": "DADAN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50684",
+      "display_name": "FICKRY FIERO JULIANA"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50685",
+      "display_name": "WAWANG SOFYAN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50686",
+      "display_name": "AKBAR SYAHRUL"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50687",
+      "display_name": "HERI SUHENDRA"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50688",
+      "display_name": "ABO SAEFUDIN S"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50691",
+      "display_name": "MUHAMMAD ALIF FADILAH"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50692",
+      "display_name": "ACEP AHMAD SOLEHUDIN"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50693",
+      "display_name": "IBEN MAULANA"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50694",
+      "display_name": "REYZA RADITYA"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50695",
+      "display_name": "RISNANDAR"
+    },
+    {
+      "contractor_name": "RHACINDO",
+      "employee_id": "50696",
+      "display_name": "ROBI SUPRIHAT"
+    },
+    {
+      "contractor_name": "SATRIA SAKTI PERKASA",
+      "employee_id": "51901",
+      "display_name": "JACOBI RIENALDO HERMAWAN"
+    },
+    {
+      "contractor_name": "SATRIA SAKTI PERKASA",
+      "employee_id": "51902",
+      "display_name": "MUHAMAD NADJIB FAIZI"
+    },
+    {
+      "contractor_name": "SATU BAUT",
+      "employee_id": "50751",
+      "display_name": "SUDARMO AGUNG SUBROTO"
+    },
+    {
+      "contractor_name": "SATU BAUT",
+      "employee_id": "50753",
+      "display_name": "SUJARWO"
+    },
+    {
+      "contractor_name": "SATU BAUT",
+      "employee_id": "50752",
+      "display_name": "BONI ISKANDAR"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51661",
+      "display_name": "DEVI ARIANDI"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51662",
+      "display_name": "RIKI NUGRAHA"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51663",
+      "display_name": "M SUPRIATNA"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51664",
+      "display_name": "DENI YOGAS WARA"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51665",
+      "display_name": "EFRI CAHYONO"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51666",
+      "display_name": "AGUS TIANSYAH"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51667",
+      "display_name": "TARMANA"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51668",
+      "display_name": "DADAN SUMARNA"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51669",
+      "display_name": "RIVAN ERDIAN"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51670",
+      "display_name": "ASEP HASANUDIN"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51671",
+      "display_name": "EGGY MUHAMMAD RIZKI"
+    },
+    {
+      "contractor_name": "SEI",
+      "employee_id": "51672",
+      "display_name": "LUTHFI TAFTAZANI"
+    },
+    {
+      "contractor_name": "SEKAWAN",
+      "employee_id": "50761",
+      "display_name": "MULYANA"
+    },
+    {
+      "contractor_name": "SEKAWAN",
+      "employee_id": "50762",
+      "display_name": "SOBAR SUDRAJAT"
+    },
+    {
+      "contractor_name": "SEKAWAN",
+      "employee_id": "50763",
+      "display_name": "JAJA"
+    },
+    {
+      "contractor_name": "SEKAWAN",
+      "employee_id": "50764",
+      "display_name": "M. ANANJAR"
+    },
+    {
+      "contractor_name": "SEKAWAN",
+      "employee_id": "50765",
+      "display_name": "M. NAUPAL HERLAN"
+    },
+    {
+      "contractor_name": "SEKAWAN",
+      "employee_id": "50766",
+      "display_name": "ERIKI SAPUTRA"
+    },
+    {
+      "contractor_name": "SIEMENS",
+      "employee_id": "51241",
+      "display_name": "BAYU ATMOJO"
+    },
+    {
+      "contractor_name": "SIEMENS",
+      "employee_id": "51242",
+      "display_name": "M. SUKUR SUKMONO"
+    },
+    {
+      "contractor_name": "SIEMENS",
+      "employee_id": "51243",
+      "display_name": "FIRMAN FELANI"
+    },
+    {
+      "contractor_name": "SINAR MUTIARA EPC",
+      "employee_id": "50773",
+      "display_name": "DIDIN CARYADI"
+    },
+    {
+      "contractor_name": "SINAR MUTIARA EPC",
+      "employee_id": "50772",
+      "display_name": "AGUS JUNAEDI"
+    },
+    {
+      "contractor_name": "SINAR MUTIARA EPC",
+      "employee_id": "50771",
+      "display_name": "DONI SURYA SETIAWAN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51681",
+      "display_name": "AA RAHMAT HIDAYAT"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51682",
+      "display_name": "MAULANA ANDREAN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51683",
+      "display_name": "MUHAMAD YASIN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51684",
+      "display_name": "PARWIS HERYANTO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51685",
+      "display_name": "RAHMAT RIFAI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51686",
+      "display_name": "TEGUH RIZKIADI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51687",
+      "display_name": "YAN BAYU PUTRA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51688",
+      "display_name": "TRIO SEPTIAN ANDREANSYAH"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51689",
+      "display_name": "DEDI FIRMAN SYAH"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51690",
+      "display_name": "AULIA FATHURRAHMAN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51691",
+      "display_name": "TEGAR PANGESTU"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51692",
+      "display_name": "IKBAL MUNAWAR"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51693",
+      "display_name": "PURWANTO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51694",
+      "display_name": "AANG ADI SETIYAWAN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51695",
+      "display_name": "AGUNG DWIKA LASMANA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51696",
+      "display_name": "ROYAN IWAN SAIFUL"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51697",
+      "display_name": "SUGENG SUGIARTO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51698",
+      "display_name": "FAHCRI DWI TIASMORO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51699",
+      "display_name": "ZINSAISAL BAKRI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51700",
+      "display_name": "MIFTAHUL JANNAH"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51701",
+      "display_name": "KUKUH KUNCORO BUDI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51702",
+      "display_name": "RYAN ADI K"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51703",
+      "display_name": "MUHAMAD MUSTOFA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51704",
+      "display_name": "MUHAMAD AAN S"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51705",
+      "display_name": "MUHAMAD FAIZ MAKARIM"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51706",
+      "display_name": "JOKO WAHONO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51707",
+      "display_name": "ANDI NUGROHO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51708",
+      "display_name": "AGUS FEBRIANTO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51709",
+      "display_name": "MOH SYARO FUDDIN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51710",
+      "display_name": "VETI FATIMAH"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51711",
+      "display_name": "ZAKIYATU ROMDHONI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51712",
+      "display_name": "ICHDAM MAFTUCHIN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51713",
+      "display_name": "ROHMAT"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51714",
+      "display_name": "MAHAIDA CESAR FAUZIA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51715",
+      "display_name": "WAWAN DWI ATMONO"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51716",
+      "display_name": "DIANA LATIP"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51717",
+      "display_name": "SURYANA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51718",
+      "display_name": "FAHRUL ROZI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51719",
+      "display_name": "ATEP KOMALUDIN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51720",
+      "display_name": "DENI SUGARA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51721",
+      "display_name": "JUNAEDI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51722",
+      "display_name": "RIZKI AL FALLAH"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51723",
+      "display_name": "ARIANSYAH MUHAMAD RIZKI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51724",
+      "display_name": "MUHAMAD SANNY AL- HAZMI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51725",
+      "display_name": "CECEP CARMAN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51726",
+      "display_name": "RANGGA DEWATA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51727",
+      "display_name": "DADANG SETIAWAN"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51728",
+      "display_name": "TESA SUKMA WIJAYA"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51729",
+      "display_name": "THIA MUSTIKA SARI"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51730",
+      "display_name": "BARAWINFRIED"
+    },
+    {
+      "contractor_name": "SINERGI ERA",
+      "employee_id": "51881",
+      "display_name": "HASAN BADRU"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50701",
+      "display_name": "OCTARIAN ADAM PAMUNGKAS"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50702",
+      "display_name": "BUDY RISMAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50703",
+      "display_name": "DEDE AJIS"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50704",
+      "display_name": "DEDE KAMALUDIN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50705",
+      "display_name": "KEANE VICY OCTAVIAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50706",
+      "display_name": "ADJAR BADAWI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50707",
+      "display_name": "INDRA SAHID"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50708",
+      "display_name": "APIPUDIN SANJAYA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50709",
+      "display_name": "ENTIS SUTISNA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50710",
+      "display_name": "OMAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50711",
+      "display_name": "SANDI NOVIADI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50712",
+      "display_name": "ATEP NANDAR F.T"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50713",
+      "display_name": "HAFIZI ANWAR"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50714",
+      "display_name": "IKSAN MIFTAHUDIN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50715",
+      "display_name": "KURNIAWAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50716",
+      "display_name": "ANDREW DANIEL"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50717",
+      "display_name": "JAKA SOPANA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50718",
+      "display_name": "ANGGI GUNAWAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50719",
+      "display_name": "WAHYU SANJAYA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50720",
+      "display_name": "ASEP SUHENDAR"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50721",
+      "display_name": "TAUFIK ISLAH RUSTANDI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50722",
+      "display_name": "DASEP RAHMAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50723",
+      "display_name": "ADI SUWARNO"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50724",
+      "display_name": "ASEP ROHMAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50725",
+      "display_name": "RUSLAN EPENDI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50726",
+      "display_name": "RONI SETIAWAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50727",
+      "display_name": "ARIESTIAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50728",
+      "display_name": "MUHAMAD SOPIAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50729",
+      "display_name": "DADANG"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50730",
+      "display_name": "LUKI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50731",
+      "display_name": "ADE AMIN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50732",
+      "display_name": "YUSUF SUHERLI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50733",
+      "display_name": "M.RAHMATULLOH"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50734",
+      "display_name": "AJIS"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50735",
+      "display_name": "PAIMAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50736",
+      "display_name": "M.IMRON"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50737",
+      "display_name": "A KARTIKA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50738",
+      "display_name": "AKBAR ABDUL ROZAK T P"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50739",
+      "display_name": "TIAR MUHAMAD R"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50740",
+      "display_name": "GILANG PERMANA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50741",
+      "display_name": "ALIT SOPANDI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50742",
+      "display_name": "YANA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50743",
+      "display_name": "AYI HARUN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50744",
+      "display_name": "RUDI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50745",
+      "display_name": "RULLY WIJAKSANA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50746",
+      "display_name": "DENI RADYANA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50747",
+      "display_name": "SURYA ADI PRIATNA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50748",
+      "display_name": "JAKA NIRWANA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50749",
+      "display_name": "MANYA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "50750",
+      "display_name": "SUPARNO"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "51261",
+      "display_name": "RIAN DANNI"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "51262",
+      "display_name": "WAHYUDIN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "51263",
+      "display_name": "TONI SUPRIADI WIJAYA"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "51264",
+      "display_name": "IPAN"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "51265",
+      "display_name": "TAUFIQ KURNIAWAN N"
+    },
+    {
+      "contractor_name": "SKI",
+      "employee_id": "51266",
+      "display_name": "YADI"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50783",
+      "display_name": "ENTIS SUTISNA"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50784",
+      "display_name": "SAI EPENDI"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50781",
+      "display_name": "JOHAN"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50782",
+      "display_name": "UNTUNG SUPARMAN"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50785",
+      "display_name": "ANGGA RAMDHANI"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50786",
+      "display_name": "DADAN HERDIANA"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50787",
+      "display_name": "RAJIV PUTERA"
+    },
+    {
+      "contractor_name": "SKI/Soilen",
+      "employee_id": "50788",
+      "display_name": "EZWAR EKA SAPUTRA"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "51210",
+      "display_name": "SOMARI"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "51211",
+      "display_name": "BEBEN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "51212",
+      "display_name": "DODI KURNIAWAN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50821",
+      "display_name": "UMAR SUMARNA"
+    },
+    {
+      "contractor_name": "SYSPEX",
+      "employee_id": "51232",
+      "display_name": "BADRU JAMAN"
+    },
+    {
+      "contractor_name": "SYSPEX",
+      "employee_id": "51231",
+      "display_name": "ADI DWI SANDI"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50801",
+      "display_name": "FIRMAN HUSEN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50802",
+      "display_name": "RIFKI PUJIANSYAH"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50803",
+      "display_name": "KARWAN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50804",
+      "display_name": "SAHRUL HIDAYAT"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50805",
+      "display_name": "RIKI SETIAWAN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50806",
+      "display_name": "UTEP SUHENDI"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50807",
+      "display_name": "ASEP HERLAN HIDAYAT"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50808",
+      "display_name": "YUSUP YUSTRISNA"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50809",
+      "display_name": "IIK ADITIA"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50810",
+      "display_name": "TAUFIQ RACHMAN HIDAYAT"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50811",
+      "display_name": "AJAT SUDRAJAT"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50812",
+      "display_name": "GUNTUR BINANTO"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50813",
+      "display_name": "ARY WIBISONO DWI PUTRA"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50814",
+      "display_name": "HERI HERYANA"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50815",
+      "display_name": "IKWAN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50816",
+      "display_name": "MULYANA"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50817",
+      "display_name": "ASEP SUHENDI"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50818",
+      "display_name": "TAMPUNG P PANGGABEAN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50819",
+      "display_name": "AGUS FIRGIANTO"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50820",
+      "display_name": "MUHAMMAD BASITH"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50823",
+      "display_name": "DODI KURNIAWAN"
+    },
+    {
+      "contractor_name": "SSI SCHAFER",
+      "employee_id": "50825",
+      "display_name": "YANTO SUYANTO"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50833",
+      "display_name": "AFRIJAL M"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50832",
+      "display_name": "RENDI INSAN S"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50836",
+      "display_name": "DEDE SUPRIATNA"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50834",
+      "display_name": "NUR WAHID"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50837",
+      "display_name": "MOCH RAPLI HAIQAL"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50831",
+      "display_name": "HIMAWAN SUTANTO"
+    },
+    {
+      "contractor_name": "SUKMA ABADI INDONESIA",
+      "employee_id": "50835",
+      "display_name": "ARIEF NUR ALVIANSYAH"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50852",
+      "display_name": "TATA"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50851",
+      "display_name": "OCON"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50858",
+      "display_name": "TANDI"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50855",
+      "display_name": "DAHYAR"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50853",
+      "display_name": "SYAIRIN"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50854",
+      "display_name": "RANGGA CAHYADI PUTRA"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50859",
+      "display_name": "AGUNG GUMELAR"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50860",
+      "display_name": "SUHENDAR"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50861",
+      "display_name": "HERI GUNAWAN"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50862",
+      "display_name": "RESTU CAHYA"
+    },
+    {
+      "contractor_name": "SURYA MEIDEN",
+      "employee_id": "50863",
+      "display_name": "LUKMANUL HAKIM"
+    },
+    {
+      "contractor_name": "SURYA PUTRA",
+      "employee_id": "50871",
+      "display_name": "DIAT HARSANA"
+    },
+    {
+      "contractor_name": "SURYA PUTRA",
+      "employee_id": "50872",
+      "display_name": "AANG H"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51341",
+      "display_name": "BOBBY PRAYOGA"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51342",
+      "display_name": "HIDAYAT"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51343",
+      "display_name": "RIZKI DARMAWAN"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51344",
+      "display_name": "DHIYA ULHAQ K"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51345",
+      "display_name": "GANJAR AKBAR FIRMANSYAH"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51346",
+      "display_name": "KIKI SOPIAN"
+    },
+    {
+      "contractor_name": "SMART TEKNIK",
+      "employee_id": "51347",
+      "display_name": "MUNAP LESMANA"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51841",
+      "display_name": "ABADI"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51842",
+      "display_name": "WILDAN MARADONA"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51843",
+      "display_name": "ARIEF EKO PRASETYO"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51844",
+      "display_name": "FERRY MUHAMAD"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51845",
+      "display_name": "FARHAN AZIS ARIYANTO"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51846",
+      "display_name": "AGUS SUTISNA"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51847",
+      "display_name": "SUPRIYANTO"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51848",
+      "display_name": "DEDE JUMARA"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51849",
+      "display_name": "WAWAN R.SETIAWAN"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51850",
+      "display_name": "ANGGA SAPUTRA"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51851",
+      "display_name": "MUHAMMAD HASYA ABDILLAH"
+    },
+    {
+      "contractor_name": "SMARTEK",
+      "employee_id": "51852",
+      "display_name": "UNTUNG HADI PRASETYO"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51771",
+      "display_name": "MUSTOFA"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51772",
+      "display_name": "WINDHI APRILIYANI"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51773",
+      "display_name": "DIMAS LUGIA HARDIANTO"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51774",
+      "display_name": "M.KHOIRUL MUFATTIHIN"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51775",
+      "display_name": "AGUS AHMAD SETIAWAN"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51776",
+      "display_name": "NURKAYA"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51777",
+      "display_name": "WAKID SEKTI KARLINGGAA"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51778",
+      "display_name": "AHMAD MAHFUD ASHARI"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51779",
+      "display_name": "A’AN NURIANSAH"
+    },
+    {
+      "contractor_name": "TETRA DAYA MANDIRI",
+      "employee_id": "51780",
+      "display_name": "FIGUR KURNIAWAN"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50881",
+      "display_name": "BAGUS ADI K"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50883",
+      "display_name": "M. AUDIA JIHAD"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50882",
+      "display_name": "ARJUN ADHYTIA IRAWAN"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50884",
+      "display_name": "RUSANDI"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50885",
+      "display_name": "IYAN YULYANDI"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50886",
+      "display_name": "PENDI SUPRIANTO"
+    },
+    {
+      "contractor_name": "TRANE",
+      "employee_id": "50887",
+      "display_name": "LUKMAN KHAIRUL SIDIK"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50891",
+      "display_name": "WISNU HADI SYAHPUTRA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50892",
+      "display_name": "CHIQUITA AURELIE PERMATA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50893",
+      "display_name": "MOCH TOSIN"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50894",
+      "display_name": "MOHAMMAD FARIS"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50895",
+      "display_name": "DEDI SUPRIANTO"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50896",
+      "display_name": "GERALD MARSHALL"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50897",
+      "display_name": "CECEP MULYANA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50898",
+      "display_name": "ALI SUGIANA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50899",
+      "display_name": "MUHAMMAD RADITYA BAGAS"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50900",
+      "display_name": "OVAN SULAEMAN"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50901",
+      "display_name": "RANDI M ROSE"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50902",
+      "display_name": "MEISYA NUR ALIFAH"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50903",
+      "display_name": "JAKA PRASETIA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50904",
+      "display_name": "JUJUN JUNAEDI"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50905",
+      "display_name": "PUJI HERIYANTO"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50906",
+      "display_name": "MUHAMAD NURUL ANWAR"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50907",
+      "display_name": "ROHMAT"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50908",
+      "display_name": "BUDI WIBOWO"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50909",
+      "display_name": "CACA HIDAYAT"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50910",
+      "display_name": "SYIFA FAIZA SALSABILA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50911",
+      "display_name": "RIFKI DWI ARISTA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50912",
+      "display_name": "YUSUP RAHMAT HERMAWAN"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50913",
+      "display_name": "ANGGA GINANJAR NUR AZIZ"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50914",
+      "display_name": "ANDRI WIYONO"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50915",
+      "display_name": "M. YUSUF ABADI"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50916",
+      "display_name": "RAHMAT SUHENDI"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50917",
+      "display_name": "CEPI PRIATNA"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50918",
+      "display_name": "MUHAMMAD HAQQI"
+    },
+    {
+      "contractor_name": "TRICO",
+      "employee_id": "50920",
+      "display_name": "WAWAN WAHYUDIN"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51964",
+      "display_name": "MUHAMMAD DARUL FIKRI"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51965",
+      "display_name": "RANGGA DANENDRA DANISWARA"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51966",
+      "display_name": "JUAN CAROL"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51967",
+      "display_name": "M. JUNIAR DWI CAHYO"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51968",
+      "display_name": "M.ILHAM ALAYDRUS"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51969",
+      "display_name": "RANGGI SAPUTRA"
+    },
+    {
+      "contractor_name": "UTOMO SOLARUV",
+      "employee_id": "51970",
+      "display_name": "RIZKY M"
+    },
+    {
+      "contractor_name": "UTS",
+      "employee_id": "50941",
+      "display_name": "RIYAN KURNIAWAN"
+    },
+    {
+      "contractor_name": "UTS",
+      "employee_id": "50942",
+      "display_name": "GANI GINANJAR"
+    },
+    {
+      "contractor_name": "UTS",
+      "employee_id": "50943",
+      "display_name": "ANDI"
+    },
+    {
+      "contractor_name": "UTS",
+      "employee_id": "50944",
+      "display_name": "AGUNG MAULANA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51101",
+      "display_name": "SAMAN HADI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51102",
+      "display_name": "SAMSUL BAHRI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51103",
+      "display_name": "RENA PENDIANSAH"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51104",
+      "display_name": "JAJANG SUNARDI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51105",
+      "display_name": "HAMDANI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51106",
+      "display_name": "DENI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51107",
+      "display_name": "UUS SOBARI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51108",
+      "display_name": "TEGUH P"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51109",
+      "display_name": "PARWAN AGUSTIAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51110",
+      "display_name": "JAJANG K"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51111",
+      "display_name": "HENDAR SOMANTRI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51112",
+      "display_name": "TARSA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51113",
+      "display_name": "RENDI ANDRA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51114",
+      "display_name": "ANDRI WIYONO"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51115",
+      "display_name": "NIA KURNIA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51116",
+      "display_name": "YANA MULYANA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51117",
+      "display_name": "MUCHAMAD SATRIA PUJASAKTI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51118",
+      "display_name": "GUNAWAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51119",
+      "display_name": "TARMAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51120",
+      "display_name": "RIPAN RIPANDI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51121",
+      "display_name": "SOLIHIN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51122",
+      "display_name": "BAYU SUPRAPTO"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51123",
+      "display_name": "CULIA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51124",
+      "display_name": "AZIS MUSTOPA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51125",
+      "display_name": "CIPTO DWINANTO"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51126",
+      "display_name": "DADAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51127",
+      "display_name": "AGUNG GUNADI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51128",
+      "display_name": "FIRMAN TRINANDA A"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51129",
+      "display_name": "FERI PADLI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51130",
+      "display_name": "SUPRIATNA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51131",
+      "display_name": "BAYU"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51132",
+      "display_name": "CIPTA DWINAYA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51133",
+      "display_name": "NAZAR"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51134",
+      "display_name": "CECEP RUSTANDI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51135",
+      "display_name": "JAJANG K"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51136",
+      "display_name": "TATANG"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51137",
+      "display_name": "RIVAL HENDRIAN LOMBAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51138",
+      "display_name": "RINALDI GUNAWAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51139",
+      "display_name": "ADEP SUHANDA"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51140",
+      "display_name": "RIDWAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51141",
+      "display_name": "DIKI ROSADI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51142",
+      "display_name": "TONI HARTONO"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51143",
+      "display_name": "AGUS JUHARI"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51144",
+      "display_name": "WIDI FRADILA R"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51145",
+      "display_name": "YOSEP RIZAL"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51146",
+      "display_name": "NANDA SUKARMAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51147",
+      "display_name": "NURUL ANDREANSYAH"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51148",
+      "display_name": "KIRMAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51149",
+      "display_name": "YAYAT"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51150",
+      "display_name": "SETIAWAN"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51151",
+      "display_name": "SUGIYANTO"
+    },
+    {
+      "contractor_name": "TOTAL ENERGI",
+      "employee_id": "51152",
+      "display_name": "NOPYAMA"
+    },
+    {
+      "contractor_name": "METLER TOLEDO INDONESIA",
+      "employee_id": "51091",
+      "display_name": "WIWIT HIDAYAT"
+    },
+    {
+      "contractor_name": "METLER TOLEDO INDONESIA",
+      "employee_id": "51092",
+      "display_name": "NURMAN FIRMAN"
+    },
+    {
+      "contractor_name": "METLER TOLEDO INDONESIA",
+      "employee_id": "51093",
+      "display_name": "YANDI GUNAWAN"
+    },
+    {
+      "contractor_name": "PSA",
+      "employee_id": "51041",
+      "display_name": "SANDI"
+    },
+    {
+      "contractor_name": "VINATAMA MAS",
+      "employee_id": "51161",
+      "display_name": "DIAS SAPUTRA"
+    },
+    {
+      "contractor_name": "VINATAMA MAS",
+      "employee_id": "51162",
+      "display_name": "SARIPUDIN"
+    },
+    {
+      "contractor_name": "VINATAMA MAS",
+      "employee_id": "51163",
+      "display_name": "SUGI YANTO"
+    },
+    {
+      "contractor_name": "VINATAMA MAS",
+      "employee_id": "51164",
+      "display_name": "SEPTIAN"
+    },
+    {
+      "contractor_name": "VINATAMA MAS",
+      "employee_id": "51165",
+      "display_name": "RULI"
+    },
+    {
+      "contractor_name": "CITAS OTIS ELEVATOR",
+      "employee_id": "51201",
+      "display_name": "TARJANI"
+    },
+    {
+      "contractor_name": "CITAS OTIS ELEVATOR",
+      "employee_id": "51202",
+      "display_name": "KRISNA BRAMADA"
+    },
+    {
+      "contractor_name": "CITAS OTIS ELEVATOR",
+      "employee_id": "51203",
+      "display_name": "HARI PRIHANTONO"
+    },
+    {
+      "contractor_name": "CITAS OTIS ELEVATOR",
+      "employee_id": "51204",
+      "display_name": "TARSONO"
+    },
+    {
+      "contractor_name": "JAYA TEKNIK",
+      "employee_id": "51172",
+      "display_name": "ZUDI MURDANI"
+    },
+    {
+      "contractor_name": "JAYA TEKNIK",
+      "employee_id": "51173",
+      "display_name": "MUCH SUKOCO"
+    },
+    {
+      "contractor_name": "JAYA TEKNIK",
+      "employee_id": "51171",
+      "display_name": "RANGGA"
+    },
+    {
+      "contractor_name": "WASKITA",
+      "employee_id": "51071",
+      "display_name": "YULIONO"
+    },
+    {
+      "contractor_name": "WASKITA",
+      "employee_id": "51072",
+      "display_name": "FITRA ARYANTO"
+    },
+    {
+      "contractor_name": "WASKITA",
+      "employee_id": "51073",
+      "display_name": "SAUJANG"
+    },
+    {
+      "contractor_name": "BERT TEKNIK",
+      "employee_id": "51081",
+      "display_name": "INDRA"
+    },
+    {
+      "contractor_name": "BERT TEKNIK",
+      "employee_id": "51082",
+      "display_name": "TRIARSO"
+    },
+    {
+      "contractor_name": "BERT TEKNIK",
+      "employee_id": "51083",
+      "display_name": "HENGKY TJAHYADI"
+    },
+    {
+      "contractor_name": "BERT TEKNIK",
+      "employee_id": "51084",
+      "display_name": "RIKI EKAWIDJAJA"
+    },
+    {
+      "contractor_name": "BERT TEKNIK",
+      "employee_id": "51085",
+      "display_name": "ABDU RAHMAN"
+    },
+    {
+      "contractor_name": "PSA",
+      "employee_id": "51042",
+      "display_name": "RAKA PRASETYO"
+    },
+    {
+      "contractor_name": "ROTO ROTER",
+      "employee_id": "51011",
+      "display_name": "IWAN TAUFIK SUKANDAR"
+    },
+    {
+      "contractor_name": "ROTO ROTER",
+      "employee_id": "51012",
+      "display_name": "RAMDAN"
+    },
+    {
+      "contractor_name": "ROTO ROTER",
+      "employee_id": "51013",
+      "display_name": "BUDI HERYANTO"
+    },
+    {
+      "contractor_name": "ROTO ROTER",
+      "employee_id": "51014",
+      "display_name": "R. FUADSYACH ZARKASIH"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51181",
+      "display_name": "AGUNG SUCI H"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51182",
+      "display_name": "ALIB MUBAROK"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51183",
+      "display_name": "SARMIDI"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51184",
+      "display_name": "HENDRA ARDY SANJAGA"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51185",
+      "display_name": "ANWARUL ABIDIN"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51186",
+      "display_name": "LUKMAN PRASETYO"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51187",
+      "display_name": "JUNIANTO"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51188",
+      "display_name": "MARYANTO"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51189",
+      "display_name": "RULI SEPTIAN"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51190",
+      "display_name": "DINI RIDZKY"
+    },
+    {
+      "contractor_name": "PURA",
+      "employee_id": "51191",
+      "display_name": "SUDARMONO"
+    },
+    {
+      "contractor_name": "IFORTE SOLUSI INFOTEK",
+      "employee_id": "51021",
+      "display_name": "JATI GONDO KUSUMO"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50600",
+      "display_name": "SANDI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50603",
+      "display_name": "AGUNG PURNAMA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50604",
+      "display_name": "RUDIANTO"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50605",
+      "display_name": "RIKI IRAWAN"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50606",
+      "display_name": "DEDE KURNAEDI"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50607",
+      "display_name": "KEVIN REYNALDY NOYA"
+    },
+    {
+      "contractor_name": "MUTIARA",
+      "employee_id": "50572",
+      "display_name": "RANA NOVAL S"
+    },
+    {
+      "contractor_name": "ATLASCOPCO",
+      "employee_id": "51221",
+      "display_name": "M. SHANDIKA DRAJAT"
+    },
+    {
+      "contractor_name": "ATLASCOPCO",
+      "employee_id": "51222",
+      "display_name": "WARDI YUSIRA"
+    },
+    {
+      "contractor_name": "CITAS OTIS ELEVATOR",
+      "employee_id": "51205",
+      "display_name": "ALPIAN NASUTION"
+    },
+    {
+      "contractor_name": "CITAS OTIS ELEVATOR",
+      "employee_id": "51206",
+      "display_name": "MARDIYANTO"
+    },
+    {
+      "contractor_name": "VEKTORDAYA MEKATRIKA",
+      "employee_id": "51501",
+      "display_name": "YANDA AFRINALDY"
+    },
+    {
+      "contractor_name": "YONGLI INDONESIA",
+      "employee_id": "51801",
+      "display_name": "MOHAMMAD MAKRUS"
+    },
+    {
+      "contractor_name": "YONGLI INDONESIA",
+      "employee_id": "51802",
+      "display_name": "LEO BAYU RIHADMAJA"
+    },
+    {
+      "contractor_name": "YONGLI INDONESIA",
+      "employee_id": "51803",
+      "display_name": "SUDARJO"
+    }
+  ]
+}

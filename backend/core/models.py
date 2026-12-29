@@ -1497,4 +1497,35 @@ class PikWorkSubCategory(models.Model):
         return f"{self.category.name} - {self.name}"
 
 
+class Contractor(models.Model):
+    """Master Kontraktor for Form PIK / Work Permit."""
+    code = models.CharField(max_length=100, unique=True)
+    name = models.CharField(max_length=200)
+    last_update = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'aw_contractor'
+        ordering = ['name']
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class ContractorEmployee(models.Model):
+    """Master Karyawan Kontraktor (NRP & Nama Pekerja) linked to Contractor."""
+    contractor = models.ForeignKey(Contractor, on_delete=models.CASCADE, related_name='employees')
+    employee_id = models.CharField(max_length=50, db_index=True)
+    display_name = models.CharField(max_length=200)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'aw_contractor_employee'
+        unique_together = ['contractor', 'employee_id', 'display_name']
+        ordering = ['display_name']
+
+    def __str__(self):
+        return f"[{self.employee_id}] {self.display_name}"
+
+
 

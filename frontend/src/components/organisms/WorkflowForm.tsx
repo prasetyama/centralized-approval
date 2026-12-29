@@ -123,7 +123,7 @@ const UserSearchSelect: React.FC<{
                 <input
                     type="text"
                     value={value || ''}
-                    onChange={() => {}}
+                    onChange={() => { }}
                     required
                     tabIndex={-1}
                     className="sr-only"
@@ -228,8 +228,8 @@ const RequiredInputsEditor: React.FC<{
                             type="button"
                             onClick={() => toggle(preset.key)}
                             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${checked
-                                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-                                    : 'bg-white text-slate-600 border-slate-300 hover:border-blue-400 hover:text-blue-600'
+                                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                                : 'bg-white text-slate-600 border-slate-300 hover:border-blue-400 hover:text-blue-600'
                                 }`}
                         >
                             {checked ? <XCircle size={12} /> : <Plus size={12} />}
@@ -428,7 +428,7 @@ export const WorkflowForm: React.FC<WorkflowFormProps> = ({ initialData, onClose
 
     const { data: departments } = useQuery<any>({
         queryKey: ['admin-departments'],
-        queryFn: () => api.get('/admin/departments'),
+        queryFn: () => api.get('/admin/departments?page_size=10000'),
     });
 
     const moduleOptions = ((modules as any)?.results || []).map((m: any) => ({ value: m.id, label: m.name }));

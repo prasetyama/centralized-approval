@@ -20,7 +20,7 @@ from core.views import (
     PRNonTradeViewSet, MasterAssetViewSet, MasterWBSViewSet,
     MasterEquipmentViewSet, MasterGoodsViewSet, MasterCarNumberViewSet,
     UploadQuotationDriveView, FormDirectoryView, FormSubmissionViewSet,
-    PikWorkScopeTreeView
+    PikWorkScopeTreeView, ContractorListView, ContractorEmployeeListView
 )
 
 router = DefaultRouter()
@@ -52,6 +52,8 @@ urlpatterns = [
     path('modules/<int:pk>/variables', ModuleViewSet.as_view({'get': 'variables'}), name='module-variables-direct'),
     path('form-directory/', FormDirectoryView.as_view(), name='form-directory'),
     path('pik-work-scopes/', PikWorkScopeTreeView.as_view(), name='pik-work-scopes'),
+    path('contractors/', ContractorListView.as_view(), name='contractors'),
+    path('contractor-employees/', ContractorEmployeeListView.as_view(), name='contractor-employees'),
 
     # Workflow actions
     path('workflow/submit', WorkflowSubmitView.as_view(), name='workflow-submit'),
