@@ -1002,18 +1002,16 @@ from django.conf import settings
 def system_logs(request):
     """
     GET /api/v1/admin/system-logs
-    Reads the system log file.
+    Reads the error log file (logs/error.log).
     """
     if not request.user.is_superuser:
         return Response({'error': 'Only superusers can view logs.'}, status=status.HTTP_403_FORBIDDEN)
 
-    log_file_path = os.path.join(settings.BASE_DIR, 'logs', 'log.log')
+    log_file_path = os.path.join(settings.BASE_DIR, 'logs', 'error.log')
     try:
-        with open(log_file_path, 'r') as f:
-            lines = f.readlines()
-            # Return last 2000 lines, reversed (newest first)
-            log_content = "".join(lines[-2000:])
-            return Response({'success': True, 'data': log_content})
+        with open(log_file_path, 'r', encoding='utf-8', errors='replace') as f:
+            lines = f.readlines()[-2000:]
+            return Response({'success': True, 'data': "".join(lines)})
     except FileNotFoundError:
         return Response({'success': False, 'error': 'Log file not found.'}, status=status.HTTP_404_NOT_FOUND)
     except Exception as e:
