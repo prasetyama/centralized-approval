@@ -194,7 +194,6 @@ class UserListSerializer(serializers.ModelSerializer):
     company = serializers.SerializerMethodField()
     company_id = serializers.SerializerMethodField()
     company_code = serializers.SerializerMethodField()
-    is_approver = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -269,7 +268,7 @@ class UserListSerializer(serializers.ModelSerializer):
 
     def _get_user_department_obj(self, obj):
         try:
-            if self.get_is_approver(obj):
+            if obj.is_approver:
                 dept = Department.objects.filter(
                     Q(approver_1=obj) |
                     Q(approver_2=obj) |
@@ -292,11 +291,6 @@ class UserListSerializer(serializers.ModelSerializer):
         dept = self._get_user_department_obj(obj)
         return dept.id if dept else None
 
-    def get_is_approver(self, obj):
-        return not obj.org_positions.exclude(
-            department__code__icontains='DEPT_PURCHASING'
-        ).exists()
-
 
 class UserDetailSerializer(serializers.ModelSerializer):
     """Full user serializer for detail/create/update views."""
@@ -312,7 +306,6 @@ class UserDetailSerializer(serializers.ModelSerializer):
     role_name = serializers.SerializerMethodField()
     role_code = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
-    is_approver = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, min_length=6)
 
     class Meta:
@@ -431,7 +424,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
 
     def _get_user_department_obj(self, obj):
         try:
-            if self.get_is_approver(obj):
+            if obj.is_approver:
                 dept = Department.objects.filter(
                     Q(approver_1=obj) |
                     Q(approver_2=obj) |
@@ -453,11 +446,6 @@ class UserDetailSerializer(serializers.ModelSerializer):
     def get_department_id(self, obj):
         dept = self._get_user_department_obj(obj)
         return dept.id if dept else None
-
-    def get_is_approver(self, obj):
-        return not obj.org_positions.exclude(
-            department__code__icontains='DEPT_PURCHASING'
-        ).exists()
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)
