@@ -283,7 +283,7 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {entries.map(([key, value]) => (
                     <div key={key} className="space-y-1">
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        <p className="text-sm font-semibold text-slate-500 uppercase tracking-wider">
                             {formatFieldLabel(key)}
                         </p>
                         <p className="text-sm font-medium text-slate-900 break-words">
@@ -358,7 +358,7 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
                         </div>
                     </div>
                     {renderDynamicEntries(safePayload, reservedKeys) || (
-                        <p className="text-xs text-slate-400">Tidak ada detail tambahan pada Form PIK.</p>
+                        <p className="text-sm text-slate-400">Tidak ada detail tambahan pada Form PIK.</p>
                     )}
                 </div>
 
@@ -367,7 +367,7 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
                     <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                         <p className="text-sm font-bold text-slate-800">Employee Checklist</p>
                         <div className="rounded-lg border border-slate-100 overflow-x-auto">
-                            <table className="w-full text-xs">
+                            <table className="w-full text-sm">
                                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-600 uppercase">
                                     <tr>
                                         <th className="px-3 py-2 text-left">No</th>
@@ -402,7 +402,7 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
                     <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                         <p className="text-sm font-bold text-slate-800">Entry Tools Item</p>
                         <div className="rounded-lg border border-slate-100 overflow-x-auto">
-                            <table className="w-full text-xs">
+                            <table className="w-full text-sm">
                                 <thead className="bg-slate-50 border-b border-slate-100 text-slate-600 uppercase">
                                     <tr>
                                         <th className="px-3 py-2 text-left">No</th>
@@ -441,7 +441,7 @@ export const PayloadRenderer = ({ moduleCode, payload }: PayloadRendererProps) =
 
                         {jseaRows && jseaRows.length > 0 && (
                             <div className="rounded-lg border border-indigo-100 bg-white overflow-x-auto">
-                                <table className="w-full text-xs">
+                                <table className="w-full text-sm">
                                     <thead className="bg-indigo-50/70 border-b border-indigo-100 text-indigo-900">
                                         <tr>
                                             {Object.keys(jseaRows[0]).map((col) => (
